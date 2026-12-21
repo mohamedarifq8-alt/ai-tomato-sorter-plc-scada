@@ -1,0 +1,13 @@
+services:
+  agrovision:
+    build: .
+    container_name: agrovision-line-04
+    ports:
+      - "8000:8000"
+      - "5020:5020"
+    environment:
+      - AGROVISION_NO_BROWSER=1
+      - PLC_BIND_HOST=0.0.0.0
+      - PLC_HOST=127.0.0.1
+      - PLC_PORT=5020
+    restart: unless-stopped
