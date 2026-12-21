@@ -348,18 +348,12 @@ Override defaults when connecting to a physical factory PLC or deploying inside 
 
 ---
 
-## Tech Stack & Suggested GitHub Topics
+## 👨‍💻 Author
+**Mohammed Arif Mahyoub Haider**
 
-| Layer | Technologies |
-| :--- | :--- |
-| **Deep Learning & Vision** | Ultralytics `YOLO11s-cls`, ONNX (`opset 12`), `onnxruntime`, OpenCV (`opencv-python-headless`), Pillow, NumPy, `rembg` (`u2net` data prep) |
-| **Backend & Industrial Protocol** | Python 3.11+, FastAPI, Uvicorn, WebSockets, `pymodbus` (`>=3.12.0` Modbus TCP server & async client) |
-| **Frontend SCADA / HMI** | HTML5 Canvas Digital Twin, Vanilla JavaScript, Tailwind CSS (zero build step, Live-Only loop) |
-| **Deployment & Tooling** | Docker, Docker Compose, Cross-platform `.bat` / `.sh` one-click scripts |
+*Electrical Engineer - Computer and Industrial Control*
 
-**Suggested GitHub Repository Topics:**
-`optical-sorting` `computer-vision` `yolo11` `onnx-runtime` `modbus-tcp` `soft-plc` `scada` `hmi` `digital-twin` `industrial-automation` `fastapi` `websocket` `quality-control` `smart-agriculture` `food-safety` `docker`
-
+---
 ---
 
 *Built as a full-stack industrial AI engineering portfolio project demonstrating leak-free computer vision training, honest OOD evaluation, real-time Modbus TCP PLC synchronization, and production deployment readiness.*
