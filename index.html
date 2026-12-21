@@ -1,0 +1,3853 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgroVision Line 04 — Tomato Sorting Digital Twin &amp; SCADA HMI</title>
+  <meta
+    name="description"
+    content="Standalone industrial SCADA HMI and 60 FPS HTML5 Canvas digital twin for an automated optical tomato sorting line with Basler GigE vision inspection, Festo pneumatic ejection, and FastAPI WebSocket integration."
+  />
+  <meta property="og:title" content="AgroVision Line 04 — Tomato Sorting Digital Twin &amp; SCADA HMI" />
+  <meta
+    property="og:description"
+    content="Standalone industrial SCADA HMI and 60 FPS HTML5 Canvas digital twin for an automated optical tomato sorting line with Basler GigE vision inspection, Festo pneumatic ejection, and FastAPI WebSocket integration."
+  />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <!-- Industrial Typography: IBM Plex Sans (UI) + IBM Plex Mono (Telemetry & Coordinates) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS via CDN (Zero Build Step Requirement) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"IBM Plex Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            obsidian: '#090e1a',
+            slatepanel: '#111827',
+            slateelevated: '#182234',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #090e1a;
+      color: #e2e8f0;
+      font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      letter-spacing: 0.005em;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Industrial Range Slider */
+    input[type='range'].scada-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 3px;
+      outline: none;
+    }
+
+    input[type='range'].scada-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 3px;
+      background: #06b6d4;
+      border: 2px solid #0f172a;
+      cursor: pointer;
+      transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+    }
+
+    input[type='range'].scada-slider::-webkit-slider-thumb:hover {
+      background: #22d3ee;
+      transform: scale(1.08);
+    }
+
+    input[type='range'].scada-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 3px;
+      background: #06b6d4;
+      border: 2px solid #0f172a;
+      cursor: pointer;
+    }
+
+    /* Custom Slim Scrollbar for Defect Table */
+    .scada-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    .scada-scroll::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+
+    .scada-scroll::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+
+    .scada-scroll::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
+    /* Subtle row entrance highlight for new defect logs */
+    @keyframes rowFlash {
+      0% {
+        background-color: rgba(239, 68, 68, 0.18);
+      }
+      100% {
+        background-color: transparent;
+      }
+    }
+
+    .defect-row-new {
+      animation: rowFlash 800ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* E-Stop Hazard Stripe Accent (Only shown when E-Stop latched) */
+    .estop-hazard {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(239, 68, 68, 0.18),
+        rgba(239, 68, 68, 0.18) 10px,
+        rgba(15, 23, 42, 0.9) 10px,
+        rgba(15, 23, 42, 0.9) 20px
+      );
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .defect-row-new {
+        animation: none;
+      }
+    }
+
+    /* Clean White-Background Industrial Shift Quality Report (Print / PDF) */
+    #print-shift-report {
+      display: none;
+    }
+
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 14mm;
+      }
+
+      html,
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      header,
+      main,
+      #modal-sprite-loader {
+        display: none !important;
+      }
+
+      #print-shift-report {
+        display: block !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        font-family: 'IBM Plex Sans', system-ui, sans-serif;
+      }
+
+      #print-shift-report table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 10.5px;
+      }
+
+      #print-shift-report th,
+      #print-shift-report td {
+        border: 1px solid #cbd5e1;
+        padding: 6px 8px;
+        text-align: left;
+      }
+
+      #print-shift-report th {
+        background: #f1f5f9 !important;
+        color: #0f172a !important;
+        font-weight: 600;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#090e1a] text-slate-100 selection:bg-cyan-500/30 selection:text-cyan-200">
+  <!-- =========================================================================
+       TOP SCADA NAVIGATION & LINE COMMAND BAR
+       ========================================================================= -->
+  <header class="sticky top-0 z-30 border-b border-slate-800 bg-[#0d1424]/95 backdrop-blur-sm">
+    <div class="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4 px-5 py-3">
+      <!-- Brand & Station Title -->
+      <div class="flex items-center gap-3.5 shrink-0">
+        <div
+          class="flex h-9 w-9 items-center justify-center rounded-md border border-slate-700 bg-slate-900 text-cyan-400"
+          aria-hidden="true"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="4" width="18" height="12" rx="2" />
+            <circle cx="12" cy="10" r="3" />
+            <path d="M7 20h10M12 16v4" />
+          </svg>
+        </div>
+        <div class="leading-tight">
+          <h1 class="text-[15px] font-semibold tracking-tight text-slate-50 whitespace-nowrap">
+            AgroVision Line 04
+          </h1>
+          <p class="text-xs text-slate-400 whitespace-nowrap">
+            Optical Tomato Sorting Digital Twin · SCADA HMI
+          </p>
+        </div>
+      </div>
+
+      <!-- Primary Line Controls (Run/Pause, Speed, Mode Switch, Audio, E-Stop) -->
+      <div class="flex flex-wrap items-center gap-3">
+        <!-- Run / Pause Button -->
+        <button
+          id="btn-run-pause"
+          type="button"
+          class="inline-flex h-10 items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/15 px-4 text-xs font-semibold text-amber-300 transition-colors hover:bg-amber-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400 whitespace-nowrap shrink-0"
+          title="Start or pause conveyor drive motor"
+        >
+          <svg id="icon-pause" class="hidden h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" rx="1" />
+            <rect x="14" y="4" width="4" height="16" rx="1" />
+          </svg>
+          <svg id="icon-play" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <polygon points="6 4 20 12 6 20 6 4" />
+          </svg>
+          <span id="label-run-pause">Run Line</span>
+        </button>
+
+        <!-- Belt Speed Control -->
+        <div class="flex h-10 items-center gap-3 rounded-md border border-slate-800 bg-slate-900/90 px-3.5 shrink-0">
+          <label for="slider-speed" class="text-xs font-medium text-slate-400 whitespace-nowrap">
+            Belt Speed
+          </label>
+          <input
+            id="slider-speed"
+            type="range"
+            min="0.10"
+            max="1.00"
+            step="0.05"
+            value="0.45"
+            class="scada-slider w-28"
+            aria-label="Conveyor Belt Speed in meters per second"
+          />
+          <span id="readout-speed" class="w-16 text-right font-mono text-xs font-semibold text-cyan-300 tabular-nums whitespace-nowrap">
+            0.45 m/s
+          </span>
+        </div>
+
+        <!-- Live-Only Mode Badge -->
+        <div
+          class="inline-flex h-10 items-center gap-2 rounded-md border border-cyan-500/40 bg-cyan-500/10 px-3.5 text-xs font-semibold text-cyan-200 whitespace-nowrap shrink-0"
+          title="Live-Only Industrial Loop: FastAPI ONNX + Modbus Soft-PLC"
+        >
+          <span class="h-2 w-2 rounded-full bg-cyan-400"></span>
+          <span>Live AI / PLC Mode</span>
+        </div>
+
+        <!-- Synthesized Audio Toggle -->
+        <button
+          id="btn-audio"
+          type="button"
+          class="inline-flex h-10 items-center gap-1.5 rounded-md border border-slate-800 bg-slate-900 px-3 text-xs font-medium text-slate-300 transition-colors hover:border-slate-700 hover:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400 whitespace-nowrap shrink-0"
+          aria-pressed="true"
+          title="Toggle synthesized pneumatic and sensor audio"
+        >
+          <svg id="icon-audio-on" class="h-4 w-4 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M11 5L6 9H2v6h4l5 4V5z" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <svg id="icon-audio-off" class="hidden h-4 w-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M11 5L6 9H2v6h4l5 4V5z" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+          <span id="label-audio">Audio On</span>
+        </button>
+
+        <!-- Latched Industrial Emergency Stop -->
+        <button
+          id="btn-estop"
+          type="button"
+          class="inline-flex h-10 items-center gap-2 rounded-md border border-red-500/70 bg-red-600 px-4 text-xs font-bold tracking-wide text-white transition-colors hover:bg-red-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400 whitespace-nowrap shrink-0"
+          title="Emergency Stop: immediately cut conveyor and pneumatic power"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+          <span id="label-estop">E-STOP</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Latched E-Stop Interlock Alert Banner (Hidden unless E-Stop active) -->
+    <div id="banner-estop" class="hidden border-t border-red-500/50 estop-hazard">
+      <div class="mx-auto flex max-w-[1600px] items-center justify-between gap-4 px-5 py-2">
+        <div class="flex items-center gap-3 text-xs font-semibold text-red-200">
+          <span class="font-mono text-red-400">SAFETY INTERLOCK ENGAGED</span>
+          <span aria-hidden="true">·</span>
+          <span>Conveyor VFD torque removed and pneumatic manifold vented to atmosphere. Verify line clearance before resetting.</span>
+        </div>
+        <button
+          id="btn-estop-reset"
+          type="button"
+          class="rounded border border-red-400/60 bg-red-950/90 px-3 py-1.5 text-xs font-semibold text-red-100 hover:bg-red-900 whitespace-nowrap shrink-0"
+        >
+          Reset Safety Interlock
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       MAIN SCADA WORKSPACE GRID
+       ========================================================================= -->
+  <main class="mx-auto max-w-[1600px] space-y-5 px-5 py-5">
+    <!-- ROW 1: REAL-TIME TELEMETRY & OEE KPI STRIP -->
+    <section aria-label="Production Telemetry and OEE Metrics" class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <!-- 5 Core Production Counters (4-Class AI Sorting) -->
+      <div class="grid grid-cols-2 divide-x divide-y divide-slate-800 rounded-lg border border-slate-800 bg-[#111827] sm:grid-cols-5 sm:divide-y-0 lg:col-span-8">
+        <!-- Total Inspected -->
+        <div class="flex flex-col justify-between p-3.5">
+          <div class="text-xs font-medium text-slate-400">Total Inspected</div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="kpi-total" class="font-mono text-2xl font-semibold text-slate-50 tabular-nums">0</span>
+            <span class="font-mono text-[11px] text-slate-500">units</span>
+          </div>
+          <div class="mt-2 flex items-center gap-1.5 text-[11px] text-slate-400 font-mono tabular-nums">
+            <span>Rate</span>
+            <span aria-hidden="true">·</span>
+            <span id="kpi-throughput" class="text-cyan-300">0.0 / min</span>
+          </div>
+        </div>
+
+        <!-- Ripe (Grade A) -->
+        <div class="flex flex-col justify-between p-3.5">
+          <div class="text-xs font-medium text-slate-400">Ripe (Grade A)</div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="kpi-accepted" class="font-mono text-2xl font-semibold text-emerald-400 tabular-nums">0</span>
+            <span id="kpi-accepted-pct" class="font-mono text-xs text-emerald-500/90 tabular-nums">0.0%</span>
+          </div>
+          <div class="mt-2 text-[11px] text-slate-400">
+            Ripe · Grade A Chute
+          </div>
+        </div>
+
+        <!-- Unripe (Air Jet 3) -->
+        <div class="flex flex-col justify-between p-3.5">
+          <div class="text-xs font-medium text-slate-400">Unripe (Ripening)</div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="kpi-unripe" class="font-mono text-2xl font-semibold text-amber-400 tabular-nums">0</span>
+            <span id="kpi-unripe-pct" class="font-mono text-xs text-amber-500/90 tabular-nums">0.0%</span>
+          </div>
+          <div class="mt-2 text-[11px] text-slate-400">
+            Unripe · Air Jet 3 (1230mm)
+          </div>
+        </div>
+
+        <!-- Old / Overripe (Air Jet 2) -->
+        <div class="flex flex-col justify-between p-3.5">
+          <div class="text-xs font-medium text-slate-400">Old (Overripe)</div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="kpi-old" class="font-mono text-2xl font-semibold text-purple-400 tabular-nums">0</span>
+            <span id="kpi-old-pct" class="font-mono text-xs text-purple-400/90 tabular-nums">0.0%</span>
+          </div>
+          <div class="mt-2 text-[11px] text-slate-400">
+            Old · Air Jet 2 (980mm)
+          </div>
+        </div>
+
+        <!-- Damaged / Ejected (Air Jet 1) -->
+        <div class="flex flex-col justify-between p-3.5">
+          <div class="text-xs font-medium text-slate-400">Damaged (Reject)</div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="kpi-defective" class="font-mono text-2xl font-semibold text-red-400 tabular-nums">0</span>
+            <span id="kpi-defective-pct" class="font-mono text-xs text-red-400/90 tabular-nums">0.0%</span>
+          </div>
+          <div class="mt-2 text-[11px] text-slate-400">
+            Damaged · Air Jet 1 (720mm)
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Reject Rate Gauge & OEE Quality Panel -->
+      <div class="flex items-center justify-between gap-4 rounded-lg border border-slate-800 bg-[#111827] px-5 py-3.5 lg:col-span-4">
+        <div class="min-w-0 flex-1">
+          <div class="text-xs font-medium text-slate-400">Live Reject Rate</div>
+          <div class="mt-1 flex items-baseline gap-2">
+            <span id="kpi-reject-rate" class="font-mono text-3xl font-semibold text-slate-50 tabular-nums">0.0%</span>
+            <span id="kpi-reject-state" class="font-mono text-xs font-medium text-emerald-400">Nominal</span>
+          </div>
+          <div class="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-slate-800/80 pt-2 text-xs font-mono tabular-nums">
+            <div class="text-slate-400">OEE Yield</div>
+            <div id="kpi-oee-yield" class="text-right text-slate-200">100.0%</div>
+            <div class="text-slate-400">Eject Delay</div>
+            <div id="kpi-eject-delay" class="text-right text-cyan-300">1111 ms</div>
+          </div>
+        </div>
+
+        <!-- Calibrated Precision SVG Arc Gauge -->
+        <div class="relative flex h-24 w-32 shrink-0 flex-col items-center justify-center">
+          <svg viewBox="0 0 140 90" class="h-24 w-32 overflow-visible" aria-label="Reject Rate Gauge">
+            <!-- Background Track Arc -->
+            <path
+              d="M 16 76 A 54 54 0 0 1 124 76"
+              fill="none"
+              stroke="#1e293b"
+              stroke-width="10"
+              stroke-linecap="round"
+            />
+            <!-- Dynamic Value Arc (length ~ 169.65) -->
+            <path
+              id="gauge-reject-arc"
+              d="M 16 76 A 54 54 0 0 1 124 76"
+              fill="none"
+              stroke="#10b981"
+              stroke-width="10"
+              stroke-linecap="round"
+              stroke-dasharray="169.65"
+              stroke-dashoffset="169.65"
+              style="transition: stroke-dashoffset 280ms cubic-bezier(0.16, 1, 0.3, 1), stroke 240ms ease;"
+            />
+            <!-- Scale Labels -->
+            <text x="14" y="88" fill="#64748b" font-family="IBM Plex Mono, monospace" font-size="9" text-anchor="middle">0%</text>
+            <text x="70" y="14" fill="#64748b" font-family="IBM Plex Mono, monospace" font-size="9" text-anchor="middle">50%</text>
+            <text x="126" y="88" fill="#64748b" font-family="IBM Plex Mono, monospace" font-size="9" text-anchor="middle">100%</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROW 2: DIGITAL TWIN CONVEYOR VIEWPORT (8 cols) + LIVE VISION HUD & PLC (4 cols) -->
+    <section class="grid grid-cols-1 gap-5 xl:grid-cols-12">
+      <!-- LEFT / MAIN: 2D HTML5 CANVAS DIGITAL TWIN -->
+      <div class="flex flex-col rounded-lg border border-slate-800 bg-[#111827] xl:col-span-8">
+        <!-- Stage Header Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-4 py-3">
+          <div class="flex items-center gap-3">
+            <h2 class="text-sm font-semibold text-slate-100">Conveyor Line Digital Twin</h2>
+            <span class="text-xs text-slate-500" aria-hidden="true">·</span>
+            <span id="stage-status-text" class="font-mono text-xs text-amber-400">
+              ▲ Standby (Paused)
+            </span>
+            <span class="hidden text-xs text-slate-500 sm:inline" aria-hidden="true">·</span>
+            <span id="stage-encoder-text" class="hidden font-mono text-xs text-slate-400 tabular-nums sm:inline">
+              Encoder 450 mm/s · ΔCam-Jet 300 mm
+            </span>
+          </div>
+
+          <!-- Operator Sprite Loader & Reset Controls -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="btn-load-images"
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded border border-indigo-400/40 bg-indigo-500/15 px-2.5 py-1.5 text-xs font-medium text-indigo-200 transition-colors hover:bg-indigo-500/25 whitespace-nowrap"
+              title="Upload unlabeled mixed PNG/JPG tomato photos for blind AI testing"
+            >
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2" />
+                <circle cx="8.5" cy="8.5" r="1.5" />
+                <path d="M21 15l-5-5L5 21" />
+              </svg>
+              <span id="label-load-images">Load Mixed Images</span>
+            </button>
+            <button
+              id="btn-manual-eject"
+              type="button"
+              class="rounded border border-cyan-500/40 bg-cyan-500/10 px-2.5 py-1.5 text-xs font-medium text-cyan-300 transition-colors hover:bg-cyan-500/20 whitespace-nowrap"
+              title="Fire a single pneumatic air-blast test pulse"
+            >
+              Test Air Jet
+            </button>
+            <button
+              id="btn-reset-stats"
+              type="button"
+              class="rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-slate-600 hover:text-slate-100 whitespace-nowrap"
+              title="Clear counters, defect log, and bin levels"
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- Canvas Container -->
+        <div class="relative w-full bg-[#0a101d] p-3">
+          <canvas
+            id="conveyor-canvas"
+            class="block h-[420px] w-full cursor-crosshair rounded border border-slate-800/90 bg-[#080d18]"
+          ></canvas>
+          <!-- Coordinate Probe Overlay (updated on pointer move) -->
+          <div
+            id="canvas-probe"
+            class="pointer-events-none absolute right-5 top-5 hidden rounded border border-slate-700/80 bg-slate-950/90 px-2.5 py-1 font-mono text-[11px] text-slate-300 tabular-nums"
+          >
+            X: 0 mm
+          </div>
+        </div>
+
+        <!-- Bottom Calibration & Sorting Policy Strip -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 px-4 py-2.5 text-xs text-slate-400">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono tabular-nums">
+            <span>Trigger: <strong class="font-medium text-slate-200">320 mm</strong></span>
+            <span>Camera: <strong class="font-medium text-cyan-300">420 mm</strong></span>
+            <span>Air Jet 1 (Damaged): <strong class="font-medium text-red-300">720 mm</strong></span>
+            <span>Air Jet 2 (Old): <strong class="font-medium text-purple-300">980 mm</strong></span>
+            <span>Air Jet 3 (Unripe): <strong class="font-medium text-amber-300">1230 mm</strong></span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-4">
+            <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-300 select-none">
+              <input
+                id="chk-auto-spawn"
+                type="checkbox"
+                checked
+                class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-900 accent-cyan-500"
+              />
+              <span>Auto Infeed</span>
+            </label>
+            <label
+              class="inline-flex cursor-pointer items-center gap-2 text-xs text-cyan-200 select-none"
+              title="Feed each uploaded image once in order without repeating or random rotation, then auto-pause for an exact report"
+            >
+              <input
+                id="chk-batch-mode"
+                type="checkbox"
+                checked
+                class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-900 accent-cyan-500"
+              />
+              <span>Batch Mode (1x No Repeat)</span>
+            </label>
+            <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-300 select-none">
+              <input
+                id="chk-divert-old"
+                type="checkbox"
+                checked
+                class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-900 accent-purple-500"
+              />
+              <span>Divert Old</span>
+            </label>
+            <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-300 select-none">
+              <input
+                id="chk-divert-unripe"
+                type="checkbox"
+                checked
+                class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-900 accent-amber-500"
+              />
+              <span>Divert Unripe</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: LIVE VISION STREAM HUD + PLC/MODBUS & WEBSOCKET STATUS -->
+      <div class="flex flex-col gap-5 xl:col-span-4">
+        <!-- LIVE VISION STREAM HUD (Basler Camera Viewfinder) -->
+        <div class="rounded-lg border border-slate-800 bg-[#111827]">
+          <div class="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-100">Live Vision Stream HUD</h2>
+              <p class="font-mono text-[11px] text-slate-400">
+                Basler ace 2 GigE · Sony IMX Global Shutter · 8mm C-Mount
+              </p>
+            </div>
+            <div class="text-right font-mono text-xs tabular-nums">
+              <div id="hud-inference-ms" class="font-semibold text-cyan-300">-- ms</div>
+              <div class="text-[11px] text-slate-500">Inference</div>
+            </div>
+          </div>
+
+          <div class="p-3.5">
+            <!-- Camera Viewfinder Canvas -->
+            <div class="relative overflow-hidden rounded border border-slate-800 bg-[#060911]">
+              <canvas
+                id="vision-canvas"
+                width="480"
+                height="300"
+                class="block aspect-[16/10] w-full"
+              ></canvas>
+            </div>
+
+            <!-- Structured Inspection Readout Row -->
+            <div class="mt-3 grid grid-cols-3 divide-x divide-slate-800 rounded border border-slate-800/90 bg-slate-950/70 text-xs font-mono tabular-nums">
+              <div class="px-3 py-2">
+                <div class="text-[11px] text-slate-500">Track ID</div>
+                <div id="hud-track-id" class="mt-0.5 font-semibold text-slate-200">--</div>
+              </div>
+              <div class="px-3 py-2">
+                <div class="text-[11px] text-slate-500">Class</div>
+                <div id="hud-class-label" class="mt-0.5 font-semibold text-slate-200">Awaiting</div>
+              </div>
+              <div class="px-3 py-2">
+                <div class="text-[11px] text-slate-500">Confidence</div>
+                <div id="hud-confidence" class="mt-0.5 font-semibold text-slate-200">--%</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PLC / MODBUS & WEBSOCKET TELEMETRY WIDGET -->
+        <div class="flex-1 rounded-lg border border-slate-800 bg-[#111827]">
+          <div class="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-100">PLC &amp; Communications</h2>
+              <p class="font-mono text-[11px] text-slate-400">
+                PLCSIM S7-1200 · Modbus TCP 127.0.0.1:502
+              </p>
+            </div>
+            <div id="plc-state-label" class="font-mono text-xs font-semibold text-amber-400 whitespace-nowrap">
+              ▲ Connecting...
+            </div>
+          </div>
+
+          <div class="space-y-3.5 p-4">
+            <!-- WebSocket Bridge Telemetry & Configurable Endpoint -->
+            <div class="rounded border border-slate-800 bg-slate-950/70 p-3">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="font-medium text-slate-400">FastAPI WebSocket</span>
+                <div class="flex items-center gap-2.5">
+                  <span id="ws-latency-label" class="font-mono text-[11px] text-cyan-300 tabular-nums">RTT: -- ms</span>
+                  <span id="ws-status-text" class="font-mono font-semibold text-amber-400">
+                    ▲ Connecting...
+                  </span>
+                </div>
+              </div>
+              <div class="mt-2.5 flex items-center gap-2">
+                <input
+                  id="ws-url-input"
+                  type="text"
+                  value="ws://localhost:8000/ws"
+                  spellcheck="false"
+                  aria-label="FastAPI WebSocket URL"
+                  placeholder="ws://localhost:8000/ws"
+                  class="h-8 min-w-0 flex-1 rounded border border-slate-700 bg-slate-900 px-2.5 font-mono text-[11px] text-slate-200 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                />
+                <button
+                  id="btn-ws-reconnect"
+                  type="button"
+                  class="h-8 rounded border border-cyan-500/40 bg-cyan-500/15 px-2.5 text-[11px] font-semibold text-cyan-200 transition-colors hover:bg-cyan-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400 whitespace-nowrap shrink-0"
+                  title="Save endpoint and reconnect WebSocket"
+                >
+                  Reconnect
+                </button>
+              </div>
+            </div>
+
+            <!-- Live Modbus Coil Indicators -->
+            <div class="space-y-2">
+              <div class="text-xs font-medium text-slate-400">Modbus Discrete Coils</div>
+
+              <!-- Coil 0: Camera Trigger -->
+              <div class="flex items-center justify-between rounded border border-slate-800 bg-slate-900/70 px-3 py-2">
+                <div class="min-w-0">
+                  <div class="font-mono text-xs font-semibold text-slate-200">Coil 0 · Q0.0</div>
+                  <div class="text-[11px] text-slate-400">Photoelectric Camera Trigger</div>
+                </div>
+                <div id="coil-0-indicator" class="font-mono text-xs font-semibold text-slate-500 tabular-nums whitespace-nowrap">
+                  ○ LOW (0)
+                </div>
+              </div>
+
+              <!-- Coil 1: Air Solenoid 1 (Damaged) -->
+              <div class="flex items-center justify-between rounded border border-slate-800 bg-slate-900/70 px-3 py-2">
+                <div class="min-w-0">
+                  <div class="font-mono text-xs font-semibold text-slate-200">Coil 1 · Q0.1</div>
+                  <div class="text-[11px] text-slate-400">Festo Air Jet 1 (Damaged @720mm)</div>
+                </div>
+                <div id="coil-1-indicator" class="font-mono text-xs font-semibold text-slate-500 tabular-nums whitespace-nowrap">
+                  ○ LOW (0)
+                </div>
+              </div>
+
+              <!-- Coil 3: Air Solenoid 2 (Old) -->
+              <div class="flex items-center justify-between rounded border border-slate-800 bg-slate-900/70 px-3 py-2">
+                <div class="min-w-0">
+                  <div class="font-mono text-xs font-semibold text-slate-200">Coil 3 · Q0.3</div>
+                  <div class="text-[11px] text-slate-400">Festo Air Jet 2 (Old @980mm)</div>
+                </div>
+                <div id="coil-3-indicator" class="font-mono text-xs font-semibold text-slate-500 tabular-nums whitespace-nowrap">
+                  ○ LOW (0)
+                </div>
+              </div>
+
+              <!-- Coil 2: Air Solenoid 3 (Unripe) -->
+              <div class="flex items-center justify-between rounded border border-slate-800 bg-slate-900/70 px-3 py-2">
+                <div class="min-w-0">
+                  <div class="font-mono text-xs font-semibold text-slate-200">Coil 2 · Q0.2</div>
+                  <div class="text-[11px] text-slate-400">Festo Air Jet 3 (Unripe @1230mm)</div>
+                </div>
+                <div id="coil-2-indicator" class="font-mono text-xs font-semibold text-slate-500 tabular-nums whitespace-nowrap">
+                  ○ LOW (0)
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROW 3: REAL-TIME DEFECT EVENT LOG TABLE -->
+    <section class="rounded-lg border border-slate-800 bg-[#111827]">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-4 py-3">
+        <div class="flex items-center gap-3">
+          <h2 class="text-sm font-semibold text-slate-100">Defect &amp; Ejection Event Log</h2>
+          <span class="text-xs text-slate-500" aria-hidden="true">·</span>
+          <span class="font-mono text-xs text-slate-400">Showing latest 10 non-Grade A events</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span id="log-queue-status" class="font-mono text-xs text-slate-400 tabular-nums">
+            Scheduled Ejections: 0
+          </span>
+          <span class="text-slate-700" aria-hidden="true">|</span>
+          <button
+            id="btn-export-csv"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-cyan-500/50 hover:text-cyan-200 whitespace-nowrap"
+            title="Download full session inspection and defect log as CSV"
+          >
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>Export CSV</span>
+          </button>
+          <button
+            id="btn-print-report"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-emerald-500/50 hover:text-emerald-200 whitespace-nowrap"
+            title="Print or Save PDF Shift Quality Report"
+          >
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <polyline points="6 9 6 2 18 2 18 9" />
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+              <rect x="6" y="14" width="12" height="8" />
+            </svg>
+            <span>Print Report</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="scada-scroll max-h-[290px] overflow-x-auto overflow-y-auto">
+        <table class="w-full border-collapse text-left text-xs">
+          <thead class="sticky top-0 z-10 border-b border-slate-800 bg-[#0d1424] font-mono text-[11px] font-medium text-slate-400">
+            <tr>
+              <th class="px-4 py-2.5">Timestamp</th>
+              <th class="px-4 py-2.5">Track ID</th>
+              <th class="px-4 py-2.5">Classification / Defect Type</th>
+              <th class="px-4 py-2.5 text-right">Confidence</th>
+              <th class="px-4 py-2.5 text-right">Inference</th>
+              <th class="px-4 py-2.5">Action Taken</th>
+            </tr>
+          </thead>
+          <tbody id="defect-log-body" class="divide-y divide-slate-800/70 font-mono tabular-nums">
+            <tr id="defect-log-empty">
+              <td colspan="6" class="px-4 py-8 text-center font-sans text-xs text-slate-500">
+                No defect or diversion events recorded yet. Feed tomatoes through the vision station to populate telemetry.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================================
+       MODAL: MIXED TOMATO IMAGE POOL (TRUE BLIND AI TESTING)
+       ========================================================================= -->
+  <div
+    id="modal-sprite-loader"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modal-sprite-title"
+  >
+    <div class="w-full max-w-2xl rounded-lg border border-slate-700 bg-[#111827] shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
+        <div>
+          <h2 id="modal-sprite-title" class="text-sm font-semibold text-slate-100">
+            Blind AI Testing — Mixed Image Pool
+          </h2>
+          <p class="mt-0.5 text-xs text-slate-400">
+            Upload unlabeled PNG/JPG tomato photos into one pool. Items spawn as unknown until your ONNX AI model classifies them. Enable Batch Mode (1x No Repeat) to evaluate each photo once for an exact shift report.
+          </p>
+        </div>
+        <button
+          id="btn-close-sprite-modal"
+          type="button"
+          class="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-medium text-slate-300 hover:border-slate-600 hover:text-slate-100"
+        >
+          Close
+        </button>
+      </div>
+
+      <div class="p-5">
+        <div class="rounded border border-slate-800 bg-slate-950/60 p-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2 text-xs font-semibold text-cyan-300">
+                <span>Unlabeled Mixed Pool</span>
+                <span class="text-slate-600" aria-hidden="true">·</span>
+                <span id="mixed-images-count" class="font-mono font-normal text-slate-300">0 images loaded</span>
+              </div>
+              <p class="mt-0.5 text-[11px] text-slate-400">
+                Select any mix of Ripe, Unripe, Old, and Damaged tomato photos (PNG/JPG). No ground-truth class is assumed in the browser.
+              </p>
+            </div>
+            <label class="cursor-pointer rounded border border-cyan-500/40 bg-cyan-500/15 px-3.5 py-2 text-xs font-semibold text-cyan-200 transition-colors hover:bg-cyan-500/25 whitespace-nowrap">
+              Load Mixed Images
+              <input id="input-mixed-images" type="file" accept="image/png,image/jpeg,image/webp" multiple class="hidden" />
+            </label>
+          </div>
+
+          <div
+            id="mixed-images-preview"
+            class="scada-scroll mt-3.5 flex max-h-56 flex-wrap gap-2 overflow-y-auto rounded border border-slate-800/80 bg-[#0b1120] p-3"
+          >
+            <span class="text-xs text-slate-500">No mixed images uploaded yet.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between border-t border-slate-800 px-5 py-3">
+        <button
+          id="btn-clear-mixed-images"
+          type="button"
+          class="rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-red-500/40 hover:text-red-300"
+        >
+          Clear Pool
+        </button>
+        <button
+          id="btn-done-sprite-modal"
+          type="button"
+          class="rounded bg-cyan-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-cyan-500"
+        >
+          Apply &amp; Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       PRINT-ONLY SHIFT QUALITY REPORT (White-Background Industrial PDF Layout)
+       ========================================================================= -->
+  <section id="print-shift-report" aria-hidden="true">
+    <div style="border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-end;">
+      <div>
+        <div style="font-size: 18px; font-weight: 700; color: #0f172a;">AgroVision Line 04 — Shift Quality &amp; Sorting Report</div>
+        <div style="font-size: 11px; color: #475569; margin-top: 2px;">Optical Tomato Sorting Line · Basler ace 2 GigE · PLCSIM S7-1200</div>
+      </div>
+      <div id="print-meta-block" style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; text-align: right; color: #334155;"></div>
+    </div>
+
+    <div style="font-size: 12px; font-weight: 700; margin-bottom: 6px; color: #0f172a;">1. Production &amp; OEE Summary</div>
+    <table style="margin-bottom: 18px;">
+      <thead>
+        <tr>
+          <th>Total Inspected</th>
+          <th>Ripe (Grade A)</th>
+          <th>Unripe (Ripening)</th>
+          <th>Old (Overripe)</th>
+          <th>Damaged (Reject)</th>
+          <th>Reject Rate</th>
+          <th>OEE Yield</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr id="print-kpi-row" style="font-family: 'IBM Plex Mono', monospace; font-weight: 600;"></tr>
+      </tbody>
+    </table>
+
+    <div style="font-size: 12px; font-weight: 700; margin-bottom: 6px; color: #0f172a;">2. Session Defect &amp; Ejection Event Log</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Track ID</th>
+          <th>Classification / Defect Type</th>
+          <th>Confidence</th>
+          <th>Inference</th>
+          <th>Action Taken</th>
+        </tr>
+      </thead>
+      <tbody id="print-log-body" style="font-family: 'IBM Plex Mono', monospace;"></tbody>
+    </table>
+  </section>
+
+  <!-- =========================================================================
+       MODULAR VANILLA ES6+ DIGITAL TWIN & SCADA ENGINE
+       Classes: AudioEngine, TomatoItem, ConveyorSystem, WebSocketClient, SCADAController
+       ========================================================================= -->
+  <script>
+    'use strict';
+
+    /**
+     * Synthesized Industrial Audio Feedback via Web Audio API (Zero external assets).
+     * Generates subtle photoelectric relay ticks, camera strobe clicks,
+     * pneumatic Festo MHJ air-blast hiss, and E-Stop mechanical clunk.
+     */
+    class AudioEngine {
+      constructor() {
+        this.enabled = true;
+        this.ctx = null;
+        this.noiseBuffer = null;
+      }
+
+      /** Lazily initializes AudioContext on first user interaction */
+      _ensureContext() {
+        if (!this.enabled) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          this.ctx = new AudioCtx();
+          // Pre-compute 0.25s white noise buffer for pneumatic air jet
+          const sampleRate = this.ctx.sampleRate;
+          const length = Math.floor(sampleRate * 0.25);
+          this.noiseBuffer = this.ctx.createBuffer(1, length, sampleRate);
+          const data = this.noiseBuffer.getChannelData(0);
+          for (let i = 0; i < length; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      }
+
+      setEnabled(val) {
+        this.enabled = Boolean(val);
+      }
+
+      /** Crisp high-frequency relay click for photoelectric sensor trigger */
+      playSensorClick() {
+        const ctx = this._ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(1650, now);
+        osc.frequency.exponentialRampToValueAtTime(620, now + 0.025);
+        gain.gain.setValueAtTime(0.035, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.03);
+      }
+
+      /** High-pressure pneumatic air-jet burst (<90ms) */
+      playAirBlast() {
+        const ctx = this._ensureContext();
+        if (!ctx || !this.noiseBuffer) return;
+        const now = ctx.currentTime;
+
+        const source = ctx.createBufferSource();
+        source.buffer = this.noiseBuffer;
+
+        const bandpass = ctx.createBiquadFilter();
+        bandpass.type = 'bandpass';
+        bandpass.frequency.setValueAtTime(2400, now);
+        bandpass.Q.setValueAtTime(0.85, now);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.14, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+
+        source.connect(bandpass);
+        bandpass.connect(gain);
+        gain.connect(ctx.destination);
+        source.start(now);
+        source.stop(now + 0.1);
+      }
+
+      /** Soft pneumatic paddle thud for unripe diverter */
+      playDiverterClick() {
+        const ctx = this._ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.exponentialRampToValueAtTime(120, now + 0.055);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.065);
+      }
+
+      /** Heavy latched E-Stop mechanical cut */
+      playEStopClunk() {
+        const ctx = this._ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(48, now + 0.14);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.16);
+      }
+    }
+
+    /**
+     * Represents a single physical tomato unit traveling on the sorting conveyor.
+     * Encapsulates geometry, procedural organic appearance, defect anomalies,
+     * tracking state, and high-detail 2D Canvas rendering.
+     */
+    class TomatoItem {
+      /**
+       * @param {number} id - Monotonic track ID
+       * @param {string} tomatoClass - 'Ripe' | 'Unripe' | 'Old' | 'Damaged' | 'unknown'
+       * @param {number} startXmm - Spawn position along conveyor in millimeters
+       * @param {HTMLImageElement|null} spriteImage - Optional uploaded real tomato sprite
+       * @param {Object} options - Optional { noRotation, fileName }
+       */
+      constructor(id, tomatoClass, startXmm = -40, spriteImage = null, options = {}) {
+        this.id = id;
+        this.class = tomatoClass;
+        this.tomatoClass = tomatoClass;
+        this.spriteImage = spriteImage;
+        this.sourceFileName = options.fileName || '';
+        this.x = startXmm; // mm along belt axis (0 -> 1600)
+        this.y = (Math.random() - 0.5) * 44; // mm lateral offset from belt center
+        this.vx = 0; // mm/s (set dynamically from belt speed while on belt)
+        this.vy = 0; // mm/s lateral velocity during pneumatic ejection/diversion
+        this.radius = 24 + Math.random() * 6; // mm physical radius (~48–60mm diameter)
+        this.aspectX = 1.0 + (Math.random() - 0.5) * 0.1;
+        this.aspectY = 1.0 + (Math.random() - 0.5) * 0.1;
+        this.rotation = options.noRotation ? 0 : Math.random() * Math.PI * 2;
+        this.angularVel = 0;
+
+        // Lifecycle state: 'active' | 'triggered' | 'inspected' | 'ejected' | 'diverted' | 'completed'
+        this.state = 'active';
+        this.triggeredSensor = false;
+        this.inspected = false;
+        this.ejectionPending = false;
+        this.divertPending = false;
+
+        // Vision classification telemetry
+        this.predictedClass = null;
+        this.confidence = 0;
+        this.inferenceMs = 0;
+        this.defectDetail = 'None';
+
+        // Visual appearance & procedural blemishes
+        this.colorProfile = this._buildColorProfile(tomatoClass);
+        this.defects = this._generateDefects(tomatoClass);
+      }
+
+      _canonicalClass(cls) {
+        if (!cls) return 'unknown';
+        const c = String(cls).toLowerCase();
+        if (c === 'ripe' || c === 'ripe_healthy') return 'Ripe';
+        if (c === 'unripe') return 'Unripe';
+        if (c === 'old') return 'Old';
+        if (c === 'damaged' || c === 'defective') return 'Damaged';
+        return 'unknown';
+      }
+
+      _buildColorProfile(cls) {
+        const canon = this._canonicalClass(cls);
+        if (canon === 'unknown') {
+          return {
+            highlight: '#94a3b8',
+            mid: '#64748b',
+            shadow: '#334155',
+            stem: '#475569',
+          };
+        }
+        if (canon === 'Ripe') {
+          return {
+            highlight: '#ff6b57',
+            mid: '#dc2626',
+            shadow: '#7f1d1d',
+            stem: '#22c55e',
+          };
+        }
+        if (canon === 'Unripe') {
+          const isBreaker = Math.random() < 0.42;
+          return isBreaker
+            ? {
+                highlight: '#fbbf24',
+                mid: '#ea580c',
+                shadow: '#78350f',
+                stem: '#4d7c0f',
+              }
+            : {
+                highlight: '#bef264',
+                mid: '#65a30d',
+                shadow: '#365314',
+                stem: '#3f6212',
+              };
+        }
+        if (canon === 'Old') {
+          return {
+            highlight: '#f43f5e',
+            mid: '#9f1239',
+            shadow: '#4c0519',
+            stem: '#713f12',
+          };
+        }
+        // Damaged (red base with necrotic spots, mold, or deep bruising)
+        return {
+          highlight: '#ef5350',
+          mid: '#b91c1c',
+          shadow: '#5c1414',
+          stem: '#4d7c0f',
+        };
+      }
+
+      _generateDefects(cls) {
+        const canon = this._canonicalClass(cls);
+        if (canon === 'Old') {
+          this.defectDetail = 'Overripe / Wrinkled';
+          return [];
+        }
+        if (canon !== 'Damaged') return [];
+        const subtypes = ['Black Rot Spot', 'Surface Mold Patch', 'Mechanical Bruise'];
+        const chosenType = subtypes[Math.floor(Math.random() * subtypes.length)];
+        this.defectDetail = chosenType;
+
+        const defects = [];
+        const count = chosenType === 'Black Rot Spot' ? 2 + Math.floor(Math.random() * 2) : 1 + Math.floor(Math.random() * 2);
+
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const dist = 0.2 + Math.random() * 0.42;
+          defects.push({
+            type: chosenType,
+            nx: Math.cos(angle) * dist, // normalized to radius
+            ny: Math.sin(angle) * dist,
+            nr: 0.16 + Math.random() * 0.18,
+            rot: Math.random() * Math.PI,
+          });
+        }
+        return defects;
+      }
+
+      /**
+       * Renders this tomato onto any 2D Canvas context (shared by Conveyor & Vision HUD).
+       * @param {CanvasRenderingContext2D} ctx
+       * @param {number} cx - Center X in canvas pixels
+       * @param {number} cy - Center Y in canvas pixels
+       * @param {number} rPx - Radius in canvas pixels
+       * @param {boolean} highDetail - Extra optical specular & defect detail for HUD
+       */
+      draw(ctx, cx, cy, rPx, highDetail = false) {
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        // Soft contact shadow on belt
+        ctx.save();
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(rPx * 0.1, rPx * 0.14, rPx * this.aspectX * 1.02, rPx * this.aspectY * 0.98, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.rotate(this.rotation);
+        ctx.scale(this.aspectX, this.aspectY);
+
+        // Render uploaded real tomato image sprite if available (with rotation & ejection physics)
+        if (this.spriteImage && this.spriteImage.complete && this.spriteImage.naturalWidth > 0) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(0, 0, rPx, 0, Math.PI * 2);
+          ctx.clip();
+
+          const iw = this.spriteImage.naturalWidth;
+          const ih = this.spriteImage.naturalHeight;
+          const diameter = rPx * 2;
+          const coverScale = Math.max(diameter / iw, diameter / ih);
+          const dw = iw * coverScale;
+          const dh = ih * coverScale;
+          ctx.drawImage(this.spriteImage, -dw / 2, -dh / 2, dw, dh);
+          ctx.restore();
+
+          // Subtle rim stroke for visual separation against dark belt
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+          ctx.lineWidth = Math.max(1, rPx * 0.04);
+          ctx.beginPath();
+          ctx.arc(0, 0, rPx, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.restore();
+          return;
+        }
+
+        // Main organic tomato body with radial lighting gradient (procedural fallback)
+        const grad = ctx.createRadialGradient(-rPx * 0.3, -rPx * 0.32, rPx * 0.08, 0, 0, rPx * 1.05);
+        grad.addColorStop(0, this.colorProfile.highlight);
+        grad.addColorStop(0.55, this.colorProfile.mid);
+        grad.addColorStop(1, this.colorProfile.shadow);
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, rPx, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle rim stroke
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.32)';
+        ctx.lineWidth = Math.max(1, rPx * 0.04);
+        ctx.stroke();
+
+        // Render visible defects (black spots, mold patches, bruises)
+        if (this.defects.length > 0) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(0, 0, rPx * 0.96, 0, Math.PI * 2);
+          ctx.clip();
+
+          for (const d of this.defects) {
+            const dx = d.nx * rPx;
+            const dy = d.ny * rPx;
+            const dr = d.nr * rPx;
+
+            ctx.save();
+            ctx.translate(dx, dy);
+            ctx.rotate(d.rot);
+
+            if (d.type === 'Black Rot Spot') {
+              const spotGrad = ctx.createRadialGradient(0, 0, dr * 0.1, 0, 0, dr);
+              spotGrad.addColorStop(0, 'rgba(15, 10, 10, 0.96)');
+              spotGrad.addColorStop(0.65, 'rgba(42, 18, 15, 0.88)');
+              spotGrad.addColorStop(1, 'rgba(90, 30, 20, 0)');
+              ctx.fillStyle = spotGrad;
+              ctx.beginPath();
+              ctx.ellipse(0, 0, dr * 1.15, dr * 0.85, 0, 0, Math.PI * 2);
+              ctx.fill();
+            } else if (d.type === 'Surface Mold Patch') {
+              const moldGrad = ctx.createRadialGradient(0, 0, dr * 0.15, 0, 0, dr * 1.2);
+              moldGrad.addColorStop(0, 'rgba(203, 213, 200, 0.92)');
+              moldGrad.addColorStop(0.55, 'rgba(118, 138, 106, 0.85)');
+              moldGrad.addColorStop(0.85, 'rgba(54, 66, 48, 0.55)');
+              moldGrad.addColorStop(1, 'rgba(54, 66, 48, 0)');
+              ctx.fillStyle = moldGrad;
+              ctx.beginPath();
+              ctx.ellipse(0, 0, dr * 1.25, dr * 0.95, 0, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              // Mechanical Bruise
+              const bruiseGrad = ctx.createRadialGradient(0, 0, dr * 0.1, 0, 0, dr * 1.3);
+              bruiseGrad.addColorStop(0, 'rgba(58, 22, 34, 0.88)');
+              bruiseGrad.addColorStop(0.7, 'rgba(88, 28, 36, 0.65)');
+              bruiseGrad.addColorStop(1, 'rgba(120, 30, 30, 0)');
+              ctx.fillStyle = bruiseGrad;
+              ctx.beginPath();
+              ctx.ellipse(0, 0, dr * 1.3, dr * 0.9, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+          ctx.restore();
+        }
+
+        // Render wrinkles for procedural Old / Overripe tomatoes
+        if (this._canonicalClass(this.tomatoClass) === 'Old') {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(76, 5, 25, 0.45)';
+          ctx.lineWidth = Math.max(1, rPx * 0.035);
+          for (let i = 0; i < 4; i++) {
+            const ang = i * 1.45 + 0.3;
+            ctx.beginPath();
+            ctx.arc(0, 0, rPx * (0.48 + i * 0.08), ang, ang + 0.85);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Glossy specular highlight (stronger on Ripe)
+        const canonCls = this._canonicalClass(this.tomatoClass);
+        const glossAlpha = canonCls === 'Ripe' ? 0.55 : canonCls === 'Unripe' ? 0.35 : canonCls === 'Old' ? 0.16 : 0.24;
+        ctx.fillStyle = `rgba(255, 255, 255, ${glossAlpha})`;
+        ctx.beginPath();
+        ctx.ellipse(-rPx * 0.33, -rPx * 0.34, rPx * 0.24, rPx * 0.12, -0.7, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (highDetail) {
+          // Ring-light reflection arc for realistic GigE camera view
+          ctx.strokeStyle = `rgba(224, 242, 254, ${glossAlpha * 0.6})`;
+          ctx.lineWidth = Math.max(1.5, rPx * 0.055);
+          ctx.beginPath();
+          ctx.arc(0, 0, rPx * 0.52, -Math.PI * 0.85, -Math.PI * 0.35);
+          ctx.stroke();
+        }
+
+        // 5-Pointed Calyx / Green Stem
+        ctx.fillStyle = this.colorProfile.stem;
+        ctx.beginPath();
+        const leaves = 5;
+        for (let i = 0; i < leaves * 2; i++) {
+          const rad = i % 2 === 0 ? rPx * 0.3 : rPx * 0.1;
+          const a = (i * Math.PI) / leaves - Math.PI / 2;
+          const px = Math.cos(a) * rad;
+          const py = Math.sin(a) * rad;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        // Stem center node
+        ctx.fillStyle = '#14532d';
+        ctx.beginPath();
+        ctx.arc(0, 0, rPx * 0.08, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
+    /**
+     * Reconnecting WebSocket Client for Python FastAPI / PLC Backend Integration.
+     * Endpoint: ws://localhost:8000/ws
+     * Outgoing: Frame capture metadata + JPEG crop when item enters camera FOV.
+     * Incoming: { "action": "EJECT" | "DIVERT" | "PASS", "item_id": 12, "target_delay_ms": 350, ... }
+     */
+    class WebSocketClient {
+      constructor(url, handlers = {}) {
+        this.url = url;
+        this.handlers = handlers;
+        this.ws = null;
+        this.active = false;
+        this.status = 'disconnected'; // 'connected' | 'reconnecting' | 'disconnected'
+        this.reconnectAttempts = 0;
+        this.reconnectTimer = null;
+        this.pingTimer = null;
+        this.pendingTimestamps = new Map();
+        this.latencyMs = null;
+      }
+
+      setUrl(newUrl) {
+        this.url = newUrl;
+      }
+
+      connect() {
+        this.active = true;
+        this.reconnectAttempts = 0;
+        this._clearTimers();
+        if (this.ws) {
+          this.ws.onopen = null;
+          this.ws.onmessage = null;
+          this.ws.onerror = null;
+          this.ws.onclose = null;
+          try {
+            this.ws.close(1000, 'Reconnecting');
+          } catch (_) {}
+          this.ws = null;
+        }
+        this._openSocket();
+      }
+
+      disconnect() {
+        this.active = false;
+        this._clearTimers();
+        if (this.ws) {
+          this.ws.onopen = null;
+          this.ws.onmessage = null;
+          this.ws.onerror = null;
+          this.ws.onclose = null;
+          try {
+            this.ws.close(1000, 'Client Disconnected');
+          } catch (_) {}
+          this.ws = null;
+        }
+        this.latencyMs = null;
+        this._setStatus('disconnected');
+      }
+
+      _clearTimers() {
+        if (this.reconnectTimer) {
+          clearTimeout(this.reconnectTimer);
+          this.reconnectTimer = null;
+        }
+        if (this.pingTimer) {
+          clearInterval(this.pingTimer);
+          this.pingTimer = null;
+        }
+      }
+
+      _setStatus(status) {
+        this.status = status;
+        if (this.handlers.onStatusChange) {
+          this.handlers.onStatusChange(status, this.latencyMs);
+        }
+      }
+
+      _openSocket() {
+        if (!this.active) return;
+        this._setStatus('reconnecting');
+
+        try {
+          this.ws = new WebSocket(this.url);
+        } catch (err) {
+          this._scheduleReconnect();
+          return;
+        }
+
+        this.ws.onopen = () => {
+          this.reconnectAttempts = 0;
+          this._setStatus('connected');
+
+          if (this.handlers.onOpen) {
+            this.handlers.onOpen();
+          }
+
+          // Periodic heartbeat ping for live RTT measurement
+          this.pingTimer = setInterval(() => {
+            if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+              const ts = performance.now();
+              this.ws.send(JSON.stringify({ event: 'PING', client_ts: ts }));
+            }
+          }, 2500);
+        };
+
+        this.ws.onmessage = (event) => {
+          try {
+            const payload = JSON.parse(event.data);
+            if (!payload || typeof payload !== 'object') return;
+
+            // Heartbeat pong latency
+            if (payload.event === 'PONG' && typeof payload.client_ts === 'number') {
+              this.latencyMs = Math.max(1, Math.round(performance.now() - payload.client_ts));
+              this._setStatus('connected');
+              return;
+            }
+
+            // Measure CAPTURE -> INSPECTION_RESULT RTT if item_id was tracked
+            if (payload.item_id != null && this.pendingTimestamps.has(payload.item_id)) {
+              const sentAt = this.pendingTimestamps.get(payload.item_id);
+              this.pendingTimestamps.delete(payload.item_id);
+              this.latencyMs = Math.max(1, Math.round(performance.now() - sentAt));
+              this._setStatus('connected');
+            }
+
+            if (this.handlers.onMessage) {
+              this.handlers.onMessage(payload);
+            }
+          } catch (_) {
+            // Ignore malformed JSON frames cleanly
+          }
+        };
+
+        this.ws.onerror = () => {
+          // Error triggers onclose which handles backoff reconnection
+        };
+
+        this.ws.onclose = () => {
+          this._clearTimers();
+          if (this.active) {
+            this._scheduleReconnect();
+          } else {
+            this._setStatus('disconnected');
+          }
+        };
+      }
+
+      _scheduleReconnect() {
+        if (!this.active) return;
+        this._setStatus('reconnecting');
+        const delayMs = Math.min(5000, 800 * Math.pow(1.4, this.reconnectAttempts));
+        this.reconnectAttempts += 1;
+        this.reconnectTimer = setTimeout(() => this._openSocket(), delayMs);
+      }
+
+      /**
+       * Serializes and transmits any industrial telemetry/event JSON message.
+       * Tracks item_id timestamp on CAPTURE events for live RTT computation.
+       * @param {Object} payload
+       * @returns {boolean} True if transmitted over an open socket
+       */
+      sendEvent(payload) {
+        if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+        if (payload.event === 'CAPTURE' && payload.item_id != null) {
+          this.pendingTimestamps.set(payload.item_id, performance.now());
+          if (this.pendingTimestamps.size > 100) {
+            const oldestKey = this.pendingTimestamps.keys().next().value;
+            this.pendingTimestamps.delete(oldestKey);
+          }
+        }
+        try {
+          this.ws.send(JSON.stringify(payload));
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+    }
+
+    /**
+     * 60 FPS HTML5 Canvas 2D Physics & Mechanical Conveyor Simulation Engine.
+     * Models belt motion, photoelectric trigger, Basler GigE vision hood strobe,
+     * exact 500mm downstream Festo MHJ pneumatic air jet, unripe diverter gate,
+     * and settling collection bins.
+     */
+    class ConveyorSystem {
+      constructor(canvas, callbacks) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.callbacks = callbacks;
+
+        // Physical conveyor dimensions (millimeters) — 4-Class Optical Sorting Line
+        this.LENGTH_MM = 1600;
+        this.TRIGGER_X_MM = 320; // Photoelectric through-beam
+        this.CAMERA_X_MM = 420; // Vision hood optical center
+        this.EJECTOR_X_MM = 720; // Air Jet Ejector (Damaged) -> Coil 1
+        this.OLD_GATE_X_MM = 980; // Overripe / Processing Gate (Old) -> Coil 3
+        this.DIVERTER_X_MM = 1230; // Ripening Diverter Gate (Unripe) -> Coil 2
+        this.BELT_END_X_MM = 1430; // End drive roller -> Grade A discharge bin (Ripe)
+
+        // Runtime state (Live-Only Industrial Loop; starts in Standby/Paused)
+        this.running = false;
+        this.eStopped = false;
+        this.beltSpeedMs = 0.45; // meters per second (0.10 to 1.00)
+        this.autoSpawn = true;
+        this.batchMode = true; // Feed each uploaded image once in order without repeat/rotation
+        this.batchCursor = 0;
+        this.batchCompleted = false;
+        this.divertOld = true;
+        this.divertUnripe = true;
+
+        // Unlabeled mixed image pool for true blind AI testing
+        this.mixedImages = [];
+
+        this.items = [];
+        this.nextId = 1001;
+        this.beltOffsetMm = 0;
+        this.spawnAccumulatorMm = 0;
+        this.nextSpawnSpacingMm = 170;
+
+        // Station dynamic visuals & hardware coils
+        this.sensorBeamBroken = false;
+        this.sensorFlashAlpha = 0;
+        this.strobeAlpha = 0;
+        this.airJetActiveMs = 0; // Active stroke countdown (<95ms)
+        this.airJetStroke = 0; // 0..1 mechanical piston extension
+        this.oldGateActiveMs = 0;
+        this.oldGateAngle = 0; // 0..1 paddle extension
+        this.diverterActiveMs = 0;
+        this.diverterAngle = 0; // 0..1 paddle extension
+        this.coilState = { coil0: false, coil1: false, coil2: false, coil3: false };
+        this.externalPlcCoils = { coil0: false, coil1: false, coil2: false, coil3: false };
+
+        // Air-blast particle pool
+        this.particles = [];
+
+        // Visual settled items in bins (capped for constant 60 FPS)
+        this.bins = {
+          reject: [],
+          old: [],
+          unripe: [],
+          gradeA: [],
+        };
+
+        // Cached pixel geometry (recalculated on resize)
+        this.dpr = window.devicePixelRatio || 1;
+        this.width = 960;
+        this.height = 420;
+        this.beltRect = { x: 24, y: 120, w: 912, h: 118 };
+
+        // Offscreen canvas for generating 224x224 Base64 JPEG camera ROI crop for FastAPI WebSocket
+        this.cropCanvas = document.createElement('canvas');
+        this.cropCanvas.width = 224;
+        this.cropCanvas.height = 224;
+        this.cropCtx = this.cropCanvas.getContext('2d');
+
+        this._resize();
+        window.addEventListener('resize', () => this._resize());
+        this._bindPointerProbe();
+      }
+
+      _resize() {
+        const rect = this.canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.width = rect.width;
+        this.height = rect.height;
+        this.canvas.width = Math.round(this.width * this.dpr);
+        this.canvas.height = Math.round(this.height * this.dpr);
+
+        const padX = 28;
+        const beltY = Math.round(this.height * 0.28);
+        const beltH = Math.round(this.height * 0.29);
+        this.beltRect = {
+          x: padX,
+          y: beltY,
+          w: this.width - padX * 2,
+          h: beltH,
+        };
+      }
+
+      _bindPointerProbe() {
+        const probe = document.getElementById('canvas-probe');
+        if (!probe) return;
+        this.canvas.addEventListener('mousemove', (e) => {
+          const rect = this.canvas.getBoundingClientRect();
+          const px = e.clientX - rect.left;
+          const mm = Math.round(this.pxToMm(px));
+          if (mm >= 0 && mm <= this.LENGTH_MM) {
+            probe.textContent = `Belt X: ${mm} mm`;
+            probe.classList.remove('hidden');
+          } else {
+            probe.classList.add('hidden');
+          }
+        });
+        this.canvas.addEventListener('mouseleave', () => {
+          probe.classList.add('hidden');
+        });
+      }
+
+      mmToPx(mm) {
+        return this.beltRect.x + (mm / this.LENGTH_MM) * this.beltRect.w;
+      }
+
+      pxToMm(px) {
+        return ((px - this.beltRect.x) / this.beltRect.w) * this.LENGTH_MM;
+      }
+
+      mmScale() {
+        return this.beltRect.w / this.LENGTH_MM;
+      }
+
+      setRunning(running) {
+        if (this.eStopped) return;
+        this.running = running;
+      }
+
+      setSpeed(speedMs) {
+        this.beltSpeedMs = Math.max(0.1, Math.min(1.0, Number(speedMs)));
+      }
+
+      setEStop(engaged) {
+        this.eStopped = engaged;
+        if (engaged) {
+          this.running = false;
+          this.airJetActiveMs = 0;
+          this.oldGateActiveMs = 0;
+          this.diverterActiveMs = 0;
+          this._emitCoilState(false, false, false, false);
+        }
+      }
+
+      resetBinsAndQueue() {
+        this.bins.reject = [];
+        this.bins.old = [];
+        this.bins.unripe = [];
+        this.bins.gradeA = [];
+        this.items = [];
+        this.particles = [];
+        this.batchCursor = 0;
+        this.batchCompleted = false;
+        this.spawnAccumulatorMm = 0;
+      }
+
+      setMixedImages(pool) {
+        this.mixedImages = pool;
+      }
+
+      _pickRandomMixedImage() {
+        if (!this.mixedImages || this.mixedImages.length === 0) return null;
+        return this.mixedImages[Math.floor(Math.random() * this.mixedImages.length)] || null;
+      }
+
+      /**
+       * Spawns a tomato from the uploaded unlabeled image pool.
+       * - Returns null if no images are uploaded (never spawns fake procedural tomatoes).
+       * - Batch Mode: feeds each image once in deterministic order with rotation=0.
+       * - Continuous Mode: loops randomly through uploaded images.
+       */
+      spawnTomato(startXmm = -25) {
+        if (!this.mixedImages || this.mixedImages.length === 0) return null;
+
+        if (this.batchMode) {
+          if (this.batchCursor >= this.mixedImages.length) return null;
+          const entry = this.mixedImages[this.batchCursor++];
+          const item = new TomatoItem(this.nextId++, 'unknown', startXmm, entry ? entry.img : null, {
+            noRotation: true,
+            fileName: entry ? entry.name : '',
+          });
+          this.items.push(item);
+          if (this.callbacks.onBatchProgress) {
+            this.callbacks.onBatchProgress({
+              spawned: this.batchCursor,
+              total: this.mixedImages.length,
+              completed: false,
+            });
+          }
+          return item;
+        }
+
+        const entry = this._pickRandomMixedImage();
+        const item = new TomatoItem(this.nextId++, 'unknown', startXmm, entry ? entry.img : null, {
+          noRotation: false,
+          fileName: entry ? entry.name : '',
+        });
+        this.items.push(item);
+        return item;
+      }
+
+      /**
+       * Crops the camera inspection ROI centered on the tomato at 420 mm as Base64 JPEG (0.85 quality)
+       * for real-time computer vision inference in Live Mode.
+       */
+      captureCameraROIBase64(item) {
+        const c = this.cropCtx;
+        const size = this.cropCanvas.width;
+        c.fillStyle = '#0c1220';
+        c.fillRect(0, 0, size, size);
+
+        // Conveyor modular belt slats background
+        c.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        c.lineWidth = 2;
+        for (let x = 20; x < size; x += 36) {
+          c.beginPath();
+          c.moveTo(x, 0);
+          c.lineTo(x, size);
+          c.stroke();
+        }
+
+        // Render tomato (uses uploaded real image sprite if loaded, otherwise procedural)
+        item.draw(c, size / 2, size / 2, Math.round(size * 0.34), true);
+
+        try {
+          return this.cropCanvas.toDataURL('image/jpeg', 0.85);
+        } catch (_) {
+          return '';
+        }
+      }
+
+      /**
+       * Applies live PLC_OUTPUT discrete coil states from FastAPI/PLC backend.
+       * Fires Air Jet (Damaged @720mm), Overripe Gate (Old @980mm), and Ripening Gate (Unripe @1230mm).
+       */
+      applyExternalPLCOutput(coil0, coil1, coil2, coil3, airJetItemId = null, unripeItemId = null, oldItemId = null) {
+        const prev = this.externalPlcCoils;
+        const c0 = Boolean(coil0);
+        const c1 = Boolean(coil1);
+        const c2 = Boolean(coil2);
+        const c3 = Boolean(coil3);
+
+        if (c0 && !prev.coil0) {
+          this.sensorFlashAlpha = 1;
+        }
+
+        // Coil 1: Festo Air Jet (Damaged @ 720mm)
+        if (c1) {
+          if (!prev.coil1) {
+            this.fireAirJet(airJetItemId);
+          } else {
+            this.airJetActiveMs = Math.max(this.airJetActiveMs, 80);
+            this._deflectInAirJetZone(airJetItemId);
+          }
+        }
+
+        // Coil 3: Overripe Diverter Gate (Old @ 980mm)
+        if (c3) {
+          if (!prev.coil3) {
+            this.fireOldGate(oldItemId);
+          } else {
+            this.oldGateActiveMs = Math.max(this.oldGateActiveMs, 100);
+            this._divertInOldGateZone(oldItemId);
+          }
+        }
+
+        // Coil 2: Unripe Ripening Diverter Gate (Unripe @ 1230mm)
+        if (c2) {
+          if (!prev.coil2) {
+            this.fireDiverter(unripeItemId);
+          } else {
+            this.diverterActiveMs = Math.max(this.diverterActiveMs, 100);
+            this._divertInGateZone(unripeItemId);
+          }
+        }
+
+        this.externalPlcCoils = { coil0: c0, coil1: c1, coil2: c2, coil3: c3 };
+        this._emitCoilState(c0, c1, c2, c3);
+      }
+
+      _spawnAirParticles(xMm) {
+        const jetPx = this.mmToPx(xMm);
+        const topY = this.beltRect.y + 2;
+        for (let i = 0; i < 26; i++) {
+          const spread = (Math.random() - 0.5) * 1.4;
+          this.particles.push({
+            x: jetPx + (Math.random() - 0.5) * 10,
+            y: topY + Math.random() * 6,
+            vx: spread * 95 + this.beltSpeedMs * 40,
+            vy: 360 + Math.random() * 280,
+            life: 0.14 + Math.random() * 0.14,
+            maxLife: 0.28,
+            size: 1.8 + Math.random() * 2.8,
+          });
+        }
+      }
+
+      /** Triggers immediate pneumatic Festo MHJ air-jet 1 burst (Damaged @ 720mm) */
+      fireAirJet(targetItemId = null) {
+        if (this.eStopped) return;
+        this.airJetActiveMs = 88; // <100ms fast-response Festo MHJ stroke
+        if (this.callbacks.onAirJetFire) {
+          this.callbacks.onAirJetFire();
+        }
+        this._spawnAirParticles(this.EJECTOR_X_MM);
+        this._deflectInAirJetZone(targetItemId);
+      }
+
+      _deflectInAirJetZone(targetItemId = null) {
+        const blastHalfWidthMm = 78;
+        for (const item of this.items) {
+          if (item.state === 'ejected' || item.state === 'old_diverted' || item.state === 'diverted' || item.state === 'completed') continue;
+          const matchesId = targetItemId != null && item.id === targetItemId;
+          const inZone = Math.abs(item.x - this.EJECTOR_X_MM) <= blastHalfWidthMm;
+          if ((matchesId && Math.abs(item.x - this.EJECTOR_X_MM) <= 165) || (targetItemId == null && inZone)) {
+            item.state = 'ejected';
+            item.vy = 620 + Math.random() * 140;
+            item.vx = this.beltSpeedMs * 1000 * 0.22;
+            item.angularVel = (Math.random() > 0.5 ? 1 : -1) * (8 + Math.random() * 6);
+            break;
+          }
+        }
+      }
+
+      /** Triggers Festo MHJ air-jet 2 burst (Old / Overripe @ 980mm) */
+      fireOldGate(targetItemId = null) {
+        if (this.eStopped) return;
+        this.oldGateActiveMs = 88;
+        if (this.callbacks.onAirJetFire) {
+          this.callbacks.onAirJetFire();
+        }
+        this._spawnAirParticles(this.OLD_GATE_X_MM);
+        this._divertInOldGateZone(targetItemId);
+      }
+
+      _divertInOldGateZone(targetItemId = null) {
+        for (const item of this.items) {
+          if (item.state === 'ejected' || item.state === 'old_diverted' || item.state === 'diverted' || item.state === 'completed') continue;
+          const matchesId = targetItemId != null && item.id === targetItemId;
+          const inZone = Math.abs(item.x - this.OLD_GATE_X_MM) <= 85;
+          if ((matchesId && Math.abs(item.x - this.OLD_GATE_X_MM) <= 165) || (targetItemId == null && inZone)) {
+            item.state = 'old_diverted';
+            item.vy = 600 + Math.random() * 120;
+            item.vx = this.beltSpeedMs * 1000 * 0.22;
+            item.angularVel = (Math.random() > 0.5 ? 1 : -1) * (7 + Math.random() * 5);
+            break;
+          }
+        }
+      }
+
+      /** Triggers Festo MHJ air-jet 3 burst (Unripe @ 1230mm) */
+      fireDiverter(targetItemId = null) {
+        if (this.eStopped) return;
+        this.diverterActiveMs = 88;
+        if (this.callbacks.onAirJetFire) {
+          this.callbacks.onAirJetFire();
+        }
+        this._spawnAirParticles(this.DIVERTER_X_MM);
+        this._divertInGateZone(targetItemId);
+      }
+
+      _divertInGateZone(targetItemId = null) {
+        for (const item of this.items) {
+          if (item.state === 'ejected' || item.state === 'old_diverted' || item.state === 'diverted' || item.state === 'completed') continue;
+          const matchesId = targetItemId != null && item.id === targetItemId;
+          const inZone = Math.abs(item.x - this.DIVERTER_X_MM) <= 90;
+          if ((matchesId && Math.abs(item.x - this.DIVERTER_X_MM) <= 165) || (targetItemId == null && inZone)) {
+            item.state = 'diverted';
+            item.vy = 600 + Math.random() * 120;
+            item.vx = this.beltSpeedMs * 1000 * 0.22;
+            item.angularVel = (Math.random() > 0.5 ? 1 : -1) * (7 + Math.random() * 5);
+            break;
+          }
+        }
+      }
+
+      _emitCoilState(c0, c1, c2, c3 = false) {
+        if (
+          this.coilState.coil0 !== c0 ||
+          this.coilState.coil1 !== c1 ||
+          this.coilState.coil2 !== c2 ||
+          this.coilState.coil3 !== c3
+        ) {
+          this.coilState = { coil0: c0, coil1: c1, coil2: c2, coil3: c3 };
+          if (this.callbacks.onCoilUpdate) {
+            this.callbacks.onCoilUpdate(this.coilState);
+          }
+        }
+      }
+
+      /**
+       * Main fixed/clamped timestep physics update (called at 60 FPS).
+       * @param {number} dtSec - Delta time in seconds
+       */
+      update(dtSec) {
+        const dt = Math.min(dtSec, 0.05); // clamp frame spikes
+        const dtMs = dt * 1000;
+        const speedMmPerSec = this.running && !this.eStopped ? this.beltSpeedMs * 1000 : 0;
+
+        // 1. Advance belt slats & automatic spawner
+        if (speedMmPerSec > 0) {
+          const dxMm = speedMmPerSec * dt;
+          this.beltOffsetMm = (this.beltOffsetMm + dxMm) % 44;
+
+          if (this.autoSpawn && this.mixedImages.length > 0 && (!this.batchMode || this.batchCursor < this.mixedImages.length)) {
+            this.spawnAccumulatorMm += dxMm;
+            if (this.spawnAccumulatorMm >= this.nextSpawnSpacingMm) {
+              this.spawnAccumulatorMm = 0;
+              this.nextSpawnSpacingMm = 155 + Math.random() * 105;
+              this.spawnTomato();
+            }
+          }
+        }
+
+        // 2. Decay optical strobe & pneumatic actuator timers
+        this.strobeAlpha = Math.max(0, this.strobeAlpha - dt * 5.5);
+        this.sensorFlashAlpha = Math.max(0, this.sensorFlashAlpha - dt * 4.5);
+
+        if (this.airJetActiveMs > 0) {
+          this.airJetActiveMs = Math.max(0, this.airJetActiveMs - dtMs);
+          this.airJetStroke = Math.min(1, this.airJetStroke + dt * 28);
+        } else {
+          this.airJetStroke = Math.max(0, this.airJetStroke - dt * 16);
+        }
+
+        if (this.oldGateActiveMs > 0) {
+          this.oldGateActiveMs = Math.max(0, this.oldGateActiveMs - dtMs);
+          this.oldGateAngle = Math.min(1, this.oldGateAngle + dt * 28);
+        } else {
+          this.oldGateAngle = Math.max(0, this.oldGateAngle - dt * 16);
+        }
+
+        if (this.diverterActiveMs > 0) {
+          this.diverterActiveMs = Math.max(0, this.diverterActiveMs - dtMs);
+          this.diverterAngle = Math.min(1, this.diverterAngle + dt * 28);
+        } else {
+          this.diverterAngle = Math.max(0, this.diverterAngle - dt * 16);
+        }
+
+        // 3. Update all tomato kinematics, sensor beam crossings & vision capture
+        let anyCuttingBeam = false;
+        const nextItems = [];
+        const beltHalfHeightMm = (this.beltRect.h / this.mmScale()) * 0.5;
+
+        for (const item of this.items) {
+          if (item.state === 'ejected' || item.state === 'old_diverted' || item.state === 'diverted') {
+            // Free projectile/chute slide off the belt into bin
+            item.x += item.vx * dt;
+            item.y += item.vy * dt;
+            item.vy += 420 * dt; // chute acceleration
+            item.rotation += item.angularVel * dt;
+
+            // Check bin arrival
+            if (item.y > beltHalfHeightMm + 125) {
+              const targetBin =
+                item.state === 'ejected'
+                  ? this.bins.reject
+                  : item.state === 'old_diverted'
+                  ? this.bins.old
+                  : this.bins.unripe;
+              targetBin.push({
+                color: item.colorProfile.mid,
+                highlight: item.colorProfile.highlight,
+                rx: (Math.random() - 0.5) * 0.72,
+                ry: Math.random(),
+                r: 6 + Math.random() * 2.5,
+              });
+              if (targetBin.length > 36) targetBin.shift();
+              continue; // remove from active simulation
+            }
+          } else {
+            // Riding on conveyor belt
+            item.x += speedMmPerSec * dt;
+
+            // Photoelectric Through-Beam Trigger Sensor (320 mm)
+            if (Math.abs(item.x - this.TRIGGER_X_MM) <= item.radius * 0.92) {
+              anyCuttingBeam = true;
+              if (!item.triggeredSensor) {
+                item.triggeredSensor = true;
+                item.state = 'triggered';
+                this.sensorFlashAlpha = 1;
+                if (this.callbacks.onSensorTrigger) {
+                  this.callbacks.onSensorTrigger(item);
+                }
+              }
+            }
+
+            // Basler Vision Inspection Station FOV (420 mm)
+            if (!item.inspected && item.x >= this.CAMERA_X_MM) {
+              item.inspected = true;
+              item.state = 'inspected';
+              this.strobeAlpha = 1;
+              if (this.callbacks.onCameraInspect) {
+                this.callbacks.onCameraInspect(item);
+              }
+            }
+
+            // End of Belt -> Grade A Collection Bin
+            if (item.x >= this.BELT_END_X_MM) {
+              item.state = 'completed';
+              this.bins.gradeA.push({
+                color: item.colorProfile.mid,
+                highlight: item.colorProfile.highlight,
+                rx: (Math.random() - 0.5) * 0.72,
+                ry: Math.random(),
+                r: 6 + Math.random() * 2.5,
+              });
+              if (this.bins.gradeA.length > 36) this.bins.gradeA.shift();
+              continue;
+            }
+          }
+
+          nextItems.push(item);
+        }
+
+        this.items = nextItems;
+        this.sensorBeamBroken = anyCuttingBeam;
+
+        // 4. Update air-blast particle simulation
+        const nextParticles = [];
+        for (const p of this.particles) {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life > 0) nextParticles.push(p);
+        }
+        this.particles = nextParticles;
+
+        // 5. Auto-complete Batch Mode once all uploaded images finish sorting
+        if (
+          this.running &&
+          this.batchMode &&
+          this.mixedImages.length > 0 &&
+          this.batchCursor >= this.mixedImages.length &&
+          this.items.length === 0 &&
+          !this.batchCompleted
+        ) {
+          this.batchCompleted = true;
+          this.running = false;
+          if (this.callbacks.onBatchComplete) {
+            this.callbacks.onBatchComplete({ total: this.mixedImages.length });
+          }
+        }
+      }
+
+      /**
+       * Renders the full industrial conveyor line, stations, tomatoes, air particles, and bins.
+       */
+      render() {
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.scale(this.dpr, this.dpr);
+
+        // Background engineering grid
+        ctx.fillStyle = '#080d18';
+        ctx.fillRect(0, 0, this.width, this.height);
+        this._drawEngineeringGrid(ctx);
+
+        const b = this.beltRect;
+        const scale = this.mmScale();
+        const beltCenterY = b.y + b.h / 2;
+
+        // Draw Collection Bins & Chutes underneath/right of belt
+        this._drawCollectionBins(ctx);
+
+        // Draw Conveyor Structural Frame & Moving Belt
+        this._drawConveyorStructure(ctx);
+
+        // Draw Calibrated Millimeter Ruler & 500mm Camera-to-Ejector Dimension Callout
+        this._drawDimensionCallouts(ctx);
+
+        // Draw Photoelectric Through-Beam Sensor (420 mm)
+        this._drawPhotoelectricSensor(ctx);
+
+        // Draw Active Tomatoes on Belt & In Flight
+        for (const item of this.items) {
+          const px = this.mmToPx(item.x);
+          const py = beltCenterY + item.y * scale;
+          const rPx = Math.max(9, item.radius * scale);
+          item.draw(ctx, px, py, rPx, false);
+
+          // Show neutral pending tag for blind unknown items before inspection, and classified tags once inspected
+          if (item.state !== 'completed' && (item.class === 'unknown' || item.inspected)) {
+            this._drawItemTag(ctx, item, px, py - rPx - 8);
+          }
+        }
+
+        // Draw Pneumatic Air Blast Particles
+        for (const p of this.particles) {
+          const alpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = `rgba(186, 230, 253, ${alpha * 0.85})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Draw Overhead Industrial Stations (Vision Hood, Festo Ejector, Old Gate, Unripe Gate)
+        this._drawVisionHood(ctx);
+        this._drawPneumaticEjector(ctx);
+        this._drawOldGate(ctx);
+        this._drawDiverterGate(ctx);
+
+        // E-Stop Canvas Safety Overlay
+        if (this.eStopped) {
+          ctx.fillStyle = 'rgba(127, 29, 29, 0.22)';
+          ctx.fillRect(0, 0, this.width, this.height);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 1.5;
+          const bw = 270;
+          const bh = 44;
+          const bx = (this.width - bw) / 2;
+          const by = this.height - 62;
+          ctx.beginPath();
+          ctx.roundRect(bx, by, bw, bh, 6);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fca5a5';
+          ctx.font = '600 12px "IBM Plex Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('E-STOP LATCHED · POWER ISOLATED', this.width / 2, by + bh / 2);
+        }
+
+        ctx.restore();
+      }
+
+      _drawEngineeringGrid(ctx) {
+        ctx.strokeStyle = 'rgba(30, 41, 59, 0.42)';
+        ctx.lineWidth = 1;
+        const step = 32;
+        ctx.beginPath();
+        for (let x = 0; x < this.width; x += step) {
+          ctx.moveTo(x + 0.5, 0);
+          ctx.lineTo(x + 0.5, this.height);
+        }
+        for (let y = 0; y < this.height; y += step) {
+          ctx.moveTo(0, y + 0.5);
+          ctx.lineTo(this.width, y + 0.5);
+        }
+        ctx.stroke();
+      }
+
+      _drawConveyorStructure(ctx) {
+        const b = this.beltRect;
+        const scale = this.mmScale();
+        const endPx = this.mmToPx(this.BELT_END_X_MM);
+        const beltDrawW = endPx - b.x;
+
+        // Outer stainless steel rail housings
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(b.x - 8, b.y - 12, beltDrawW + 16, b.h + 24);
+        ctx.strokeRect(b.x - 8, b.y - 12, beltDrawW + 16, b.h + 24);
+
+        // Top and bottom metallic guide rails
+        const railGrad = ctx.createLinearGradient(0, b.y - 12, 0, b.y);
+        railGrad.addColorStop(0, '#475569');
+        railGrad.addColorStop(1, '#1e293b');
+        ctx.fillStyle = railGrad;
+        ctx.fillRect(b.x - 8, b.y - 12, beltDrawW + 16, 12);
+        ctx.fillRect(b.x - 8, b.y + b.h, beltDrawW + 16, 12);
+
+        // Reject, Old & Diverter chute cutouts in bottom rail
+        const jetPx = this.mmToPx(this.EJECTOR_X_MM);
+        const oldPx = this.mmToPx(this.OLD_GATE_X_MM);
+        const divPx = this.mmToPx(this.DIVERTER_X_MM);
+        ctx.fillStyle = '#080d18';
+        ctx.fillRect(jetPx - 32, b.y + b.h, 76, 13);
+        ctx.fillRect(oldPx - 28, b.y + b.h, 70, 13);
+        ctx.fillRect(divPx - 28, b.y + b.h, 70, 13);
+
+        // Food-grade dark belt bed
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(b.x, b.y, beltDrawW, b.h);
+
+        // Moving modular belt slats synced to beltOffsetMm
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(b.x, b.y, beltDrawW, b.h);
+        ctx.clip();
+
+        const slatSpacingPx = 44 * scale;
+        const offsetPx = this.beltOffsetMm * scale;
+        ctx.strokeStyle = 'rgba(71, 85, 105, 0.38)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let x = b.x - slatSpacingPx + offsetPx; x < endPx + slatSpacingPx; x += slatSpacingPx) {
+          ctx.moveTo(x, b.y);
+          ctx.lineTo(x, b.y + b.h);
+        }
+        ctx.stroke();
+
+        // Subtle longitudinal belt wear tracks
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y + b.h * 0.25);
+        ctx.lineTo(endPx, b.y + b.h * 0.25);
+        ctx.moveTo(b.x, b.y + b.h * 0.75);
+        ctx.lineTo(endPx, b.y + b.h * 0.75);
+        ctx.stroke();
+
+        // Belt travel direction chevrons
+        ctx.fillStyle = 'rgba(100, 116, 139, 0.16)';
+        for (let mm = 110; mm < 1350; mm += 250) {
+          const cx = this.mmToPx(mm);
+          const cy = b.y + b.h / 2;
+          ctx.beginPath();
+          ctx.moveTo(cx - 5, cy - 8);
+          ctx.lineTo(cx + 5, cy);
+          ctx.lineTo(cx - 5, cy + 8);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Left Idler Roller & Right Drive Roller
+        for (const rx of [b.x - 4, endPx + 4]) {
+          ctx.fillStyle = '#334155';
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(rx - 5, b.y - 4, 10, b.h + 8, 3);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      _drawDimensionCallouts(ctx) {
+        const b = this.beltRect;
+        const camPx = this.mmToPx(this.CAMERA_X_MM);
+        const jetPx = this.mmToPx(this.EJECTOR_X_MM);
+        const dimY = b.y - 54;
+
+        // 500 mm Camera-to-Ejector engineering dimension line
+        ctx.save();
+        ctx.strokeStyle = 'rgba(6, 182, 212, 0.65)';
+        ctx.fillStyle = '#67e8f9';
+        ctx.lineWidth = 1;
+
+        ctx.beginPath();
+        ctx.moveTo(camPx, dimY - 5);
+        ctx.lineTo(camPx, dimY + 12);
+        ctx.moveTo(jetPx, dimY - 5);
+        ctx.lineTo(jetPx, dimY + 12);
+        ctx.moveTo(camPx + 2, dimY);
+        ctx.lineTo(jetPx - 2, dimY);
+        ctx.stroke();
+
+        // Arrowheads
+        ctx.beginPath();
+        ctx.moveTo(camPx, dimY);
+        ctx.lineTo(camPx + 6, dimY - 3);
+        ctx.lineTo(camPx + 6, dimY + 3);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(jetPx, dimY);
+        ctx.lineTo(jetPx - 6, dimY - 3);
+        ctx.lineTo(jetPx - 6, dimY + 3);
+        ctx.closePath();
+        ctx.fill();
+
+        // Label badge
+        const midX = (camPx + jetPx) / 2;
+        const deltaMm = this.EJECTOR_X_MM - this.CAMERA_X_MM;
+        const delayMs = Math.round((deltaMm / (this.beltSpeedMs * 1000)) * 1000);
+        const text = `${deltaMm} mm · Δt ${delayMs} ms`;
+        ctx.font = '500 11px "IBM Plex Mono", monospace';
+        const tw = ctx.measureText(text).width + 14;
+        ctx.fillStyle = '#090e1a';
+        ctx.fillRect(midX - tw / 2, dimY - 9, tw, 18);
+        ctx.fillStyle = '#67e8f9';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, midX, dimY);
+
+        // Millimeter scale ticks along top frame
+        ctx.font = '400 10px "IBM Plex Mono", monospace';
+        ctx.fillStyle = '#64748b';
+        ctx.strokeStyle = '#334155';
+        const rulerY = 18;
+        ctx.beginPath();
+        ctx.moveTo(b.x, rulerY);
+        ctx.lineTo(this.mmToPx(this.BELT_END_X_MM), rulerY);
+        ctx.stroke();
+
+        for (let mm = 0; mm <= 1400; mm += 100) {
+          const tx = this.mmToPx(mm);
+          const major = mm % 500 === 0 || mm === 1400;
+          ctx.beginPath();
+          ctx.moveTo(tx, rulerY);
+          ctx.lineTo(tx, rulerY + (major ? 7 : 4));
+          ctx.stroke();
+          if (major) {
+            ctx.fillText(`${mm}mm`, tx, rulerY + 16);
+          }
+        }
+        ctx.restore();
+      }
+
+      _drawPhotoelectricSensor(ctx) {
+        const b = this.beltRect;
+        const sx = this.mmToPx(this.TRIGGER_X_MM);
+
+        // Emitter housing (top rail)
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = this.sensorBeamBroken ? '#f59e0b' : '#475569';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(sx - 8, b.y - 24, 16, 14);
+        ctx.strokeRect(sx - 8, b.y - 24, 16, 14);
+
+        // Receiver reflector (bottom rail)
+        ctx.fillRect(sx - 7, b.y + b.h + 10, 14, 12);
+        ctx.strokeRect(sx - 7, b.y + b.h + 10, 14, 12);
+
+        // Laser Through-Beam across belt
+        ctx.save();
+        ctx.strokeStyle = this.sensorBeamBroken ? 'rgba(245, 158, 11, 0.95)' : 'rgba(239, 68, 68, 0.65)';
+        ctx.lineWidth = this.sensorBeamBroken ? 2 : 1.25;
+        ctx.setLineDash(this.sensorBeamBroken ? [4, 3] : []);
+        ctx.beginPath();
+        ctx.moveTo(sx, b.y - 10);
+        ctx.lineTo(sx, b.y + b.h + 10);
+        ctx.stroke();
+        ctx.restore();
+
+        // Sensor status LED
+        ctx.fillStyle = this.sensorBeamBroken || this.sensorFlashAlpha > 0.2 ? '#f59e0b' : '#ef4444';
+        ctx.beginPath();
+        ctx.arc(sx, b.y - 17, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Station label
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '500 10px "IBM Plex Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('PE-TRIG', sx, b.y - 31);
+      }
+
+      _drawVisionHood(ctx) {
+        const b = this.beltRect;
+        const cx = this.mmToPx(this.CAMERA_X_MM);
+        const hoodW = Math.max(76, 108 * this.mmScale());
+
+        // Inspection FOV footprint on belt
+        ctx.save();
+        ctx.strokeStyle = this.strobeAlpha > 0.05 ? `rgba(34, 211, 238, ${0.4 + this.strobeAlpha * 0.6})` : 'rgba(6, 182, 212, 0.35)';
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 4]);
+        ctx.strokeRect(cx - hoodW / 2 + 8, b.y + 4, hoodW - 16, b.h - 8);
+        ctx.restore();
+
+        // Ring Light Strobe Flash inside FOV
+        if (this.strobeAlpha > 0.01) {
+          const strobeGrad = ctx.createRadialGradient(cx, b.y + b.h / 2, 4, cx, b.y + b.h / 2, hoodW * 0.72);
+          strobeGrad.addColorStop(0, `rgba(224, 242, 254, ${this.strobeAlpha * 0.65})`);
+          strobeGrad.addColorStop(0.6, `rgba(34, 211, 238, ${this.strobeAlpha * 0.28})`);
+          strobeGrad.addColorStop(1, 'rgba(6, 182, 212, 0)');
+          ctx.fillStyle = strobeGrad;
+          ctx.fillRect(cx - hoodW / 2, b.y, hoodW, b.h);
+        }
+
+        // Translucent Industrial Vision Enclosure Arch (overhead frame so tomatoes remain visible)
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.strokeStyle = this.strobeAlpha > 0.15 ? '#22d3ee' : '#334155';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(cx - hoodW / 2, b.y - 38, hoodW, 28, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Side mounting struts
+        ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
+        ctx.fillRect(cx - hoodW / 2, b.y - 12, 7, b.h + 24);
+        ctx.fillRect(cx + hoodW / 2 - 7, b.y - 12, 7, b.h + 24);
+
+        // Basler GigE Camera + 8mm Lens icon inside overhead bridge
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#06b6d4';
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(cx - 14, b.y - 32, 28, 16);
+        ctx.strokeRect(cx - 14, b.y - 32, 28, 16);
+        ctx.fillStyle = this.strobeAlpha > 0.2 ? '#e0f2fe' : '#06b6d4';
+        ctx.beginPath();
+        ctx.arc(cx, b.y - 24, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Label
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '600 10px "IBM Plex Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('BASLER GigE HOOD', cx, b.y - 44);
+      }
+
+      _drawAirJetStation(ctx, xMm, label, accentHex, nozzleHex, labelHex, active, stroke) {
+        const b = this.beltRect;
+        const jx = this.mmToPx(xMm);
+
+        // Festo MHJ Solenoid Valve Manifold on top rail
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = active ? accentHex : '#475569';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(jx - 24, b.y - 40, 48, 28, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        // Pneumatic Nozzle / Piston Stroke
+        const strokeLen = 8 + stroke * 18;
+        ctx.fillStyle = active ? nozzleHex : '#94a3b8';
+        ctx.fillRect(jx - 5, b.y - 12, 10, strokeLen);
+
+        // Active Solenoid LED
+        ctx.fillStyle = active ? accentHex : '#334155';
+        ctx.beginPath();
+        ctx.arc(jx + 14, b.y - 26, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Air cone shimmer during blast
+        if (active) {
+          const coneGrad = ctx.createLinearGradient(jx, b.y, jx, b.y + b.h);
+          coneGrad.addColorStop(0, 'rgba(186, 230, 253, 0.55)');
+          coneGrad.addColorStop(1, 'rgba(186, 230, 253, 0.02)');
+          ctx.fillStyle = coneGrad;
+          ctx.beginPath();
+          ctx.moveTo(jx - 5, b.y + 4);
+          ctx.lineTo(jx + 5, b.y + 4);
+          ctx.lineTo(jx + 28, b.y + b.h + 12);
+          ctx.lineTo(jx - 28, b.y + b.h + 12);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Station Label
+        ctx.fillStyle = active ? labelHex : '#e2e8f0';
+        ctx.font = '600 10px "IBM Plex Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, jx, b.y - 46);
+      }
+
+      _drawPneumaticEjector(ctx) {
+        this._drawAirJetStation(
+          ctx,
+          this.EJECTOR_X_MM,
+          'FESTO MHJ JET 1',
+          '#ef4444',
+          '#f87171',
+          '#fca5a5',
+          this.airJetActiveMs > 0,
+          this.airJetStroke
+        );
+      }
+
+      _drawOldGate(ctx) {
+        this._drawAirJetStation(
+          ctx,
+          this.OLD_GATE_X_MM,
+          'FESTO MHJ JET 2',
+          '#a855f7',
+          '#c084fc',
+          '#d8b4fe',
+          this.oldGateActiveMs > 0,
+          this.oldGateAngle
+        );
+      }
+
+      _drawDiverterGate(ctx) {
+        this._drawAirJetStation(
+          ctx,
+          this.DIVERTER_X_MM,
+          'FESTO MHJ JET 3',
+          '#f59e0b',
+          '#fbbf24',
+          '#fcd34d',
+          this.diverterActiveMs > 0,
+          this.diverterAngle
+        );
+      }
+
+      _drawCollectionBins(ctx) {
+        const b = this.beltRect;
+        const scale = this.mmScale();
+        const binY = b.y + b.h + 44;
+        const binH = Math.max(82, this.height - binY - 14);
+        const chuteBinW = Math.max(82, Math.min(116, 200 * scale));
+
+        // 1. Reject Bin (under Festo Air Jet at 720 mm -> Damaged)
+        const rejectX = this.mmToPx(this.EJECTOR_X_MM) + 4;
+        this._drawSingleBin(ctx, rejectX - chuteBinW / 2, binY, chuteBinW, binH, 'REJECT BIN', 'Damaged', '#ef4444', this.bins.reject);
+
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(this.mmToPx(this.EJECTOR_X_MM) - 30, b.y + b.h + 12);
+        ctx.lineTo(rejectX - chuteBinW * 0.44, binY);
+        ctx.moveTo(this.mmToPx(this.EJECTOR_X_MM) + 40, b.y + b.h + 12);
+        ctx.lineTo(rejectX + chuteBinW * 0.44, binY);
+        ctx.stroke();
+
+        // 2. Processing Bin (under Overripe Gate at 980 mm -> Old)
+        const oldX = this.mmToPx(this.OLD_GATE_X_MM) + 6;
+        this._drawSingleBin(ctx, oldX - chuteBinW / 2, binY, chuteBinW, binH, 'PROCESS BIN', 'Old / Overripe', '#a855f7', this.bins.old);
+
+        ctx.strokeStyle = 'rgba(168, 85, 247, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(this.mmToPx(this.OLD_GATE_X_MM) - 26, b.y + b.h + 12);
+        ctx.lineTo(oldX - chuteBinW * 0.44, binY);
+        ctx.moveTo(this.mmToPx(this.OLD_GATE_X_MM) + 38, b.y + b.h + 12);
+        ctx.lineTo(oldX + chuteBinW * 0.44, binY);
+        ctx.stroke();
+
+        // 3. Ripening Bin (under Diverter Gate at 1230 mm -> Unripe)
+        const unripeX = this.mmToPx(this.DIVERTER_X_MM) + 6;
+        this._drawSingleBin(ctx, unripeX - chuteBinW / 2, binY, chuteBinW, binH, 'RIPENING BIN', 'Unripe', '#f59e0b', this.bins.unripe);
+
+        ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(this.mmToPx(this.DIVERTER_X_MM) - 26, b.y + b.h + 12);
+        ctx.lineTo(unripeX - chuteBinW * 0.44, binY);
+        ctx.moveTo(this.mmToPx(this.DIVERTER_X_MM) + 38, b.y + b.h + 12);
+        ctx.lineTo(unripeX + chuteBinW * 0.44, binY);
+        ctx.stroke();
+
+        // 4. Grade A Bin (cleanly right of end drive roller at 1430 mm -> Ripe)
+        const endPx = this.mmToPx(this.BELT_END_X_MM);
+        const gradeAX = endPx + 12;
+        const gradeAW = Math.max(72, this.width - gradeAX - 10);
+        this._drawSingleBin(ctx, gradeAX, b.y + 4, gradeAW, b.h + 32, 'GRADE A', 'Ripe', '#10b981', this.bins.gradeA);
+      }
+
+      _drawSingleBin(ctx, x, y, w, h, title, subtitle, accentHex, settledItems) {
+        ctx.save();
+        ctx.fillStyle = '#0d1424';
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Accent top lip
+        ctx.fillStyle = accentHex;
+        ctx.fillRect(x + 1, y + 1, w - 2, 3);
+
+        // Draw settled miniature tomatoes inside bin
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(x + 3, y + 26, w - 6, h - 29, 3);
+        ctx.clip();
+        for (let i = 0; i < settledItems.length; i++) {
+          const s = settledItems[i];
+          const row = Math.floor(i / 8);
+          const px = x + w * 0.5 + s.rx * (w * 0.48);
+          const py = y + h - 8 - row * 8 - s.ry * 6;
+          ctx.fillStyle = s.color;
+          ctx.beginPath();
+          ctx.arc(px, py, s.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = s.highlight;
+          ctx.beginPath();
+          ctx.arc(px - 2, py - 2, s.r * 0.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Bin Labels
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '600 10px "IBM Plex Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(title, x + w / 2, y + 16);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '400 10px "IBM Plex Sans", sans-serif';
+        ctx.fillText(subtitle, x + w / 2, y + 29);
+        ctx.restore();
+      }
+
+      _drawItemTag(ctx, item, x, y) {
+        const rawCls = item.predictedClass || item.class;
+        const cls = item._canonicalClass(rawCls);
+        let color = '#94a3b8';
+        let label = `#${item.id} · Pending`;
+
+        if (cls === 'Damaged') {
+          color = '#ef4444';
+          label = `#${item.id} · Damaged`;
+        } else if (cls === 'Old') {
+          color = '#a855f7';
+          label = `#${item.id} · Old`;
+        } else if (cls === 'Unripe') {
+          color = '#f59e0b';
+          label = `#${item.id} · Unripe`;
+        } else if (cls === 'Ripe') {
+          color = '#10b981';
+          label = `#${item.id} · Ripe`;
+        }
+
+        ctx.save();
+        ctx.font = '600 10px "IBM Plex Mono", monospace';
+        const tw = ctx.measureText(label).width + 10;
+        ctx.fillStyle = 'rgba(9, 14, 26, 0.90)';
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(x - tw / 2, y - 9, tw, 15, 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = color;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, x, y - 1);
+        ctx.restore();
+      }
+    }
+
+    /**
+     * Central SCADA / HMI Controller.
+     * Coordinates ConveyorSystem, WebSocketClient, AudioEngine, Vision HUD Canvas,
+     * OEE Telemetry, PLC Coils, and the real-time Defect Event Log.
+     */
+    class SCADAController {
+      constructor() {
+        this.wsStorageKey = 'agrovision_ws_url';
+        this.wsUrl = this._loadSavedWsUrl();
+        this.wsConnected = false;
+        this.sessionStartedAt = new Date();
+
+        // Unlabeled mixed image pool for true blind AI testing
+        this.mixedImages = [];
+
+        // Production counters, rolling throughput & full session logs
+        this.stats = {
+          total: 0,
+          accepted: 0,
+          unripe: 0,
+          old: 0,
+          defective: 0,
+          inspectionTimestamps: [],
+        };
+        this.defectLogs = []; // Latest 10 displayed in live HMI table
+        this.fullDefectLogs = []; // Unbounded session defect/diversion log for Print Report
+        this.sessionLogs = []; // Complete session inspection log for CSV Export
+        this.lastVisionCapture = null;
+        this.hudFlashAlpha = 0;
+
+        // Core subsystems
+        this.audio = new AudioEngine();
+        this.wsClient = new WebSocketClient(this.wsUrl, {
+          onStatusChange: (status, latencyMs) => this._updateWsStatusUI(status, latencyMs),
+          onOpen: () => this._sendLiveLineState(),
+          onMessage: (payload) => this._handleIncomingWsCommand(payload),
+        });
+
+        this.conveyor = new ConveyorSystem(document.getElementById('conveyor-canvas'), {
+          onSensorTrigger: () => this.audio.playSensorClick(),
+          onCameraInspect: (item) => this._handleCameraInspection(item),
+          onAirJetFire: () => this.audio.playAirBlast(),
+          onDiverterFire: () => this.audio.playDiverterClick(),
+          onCoilUpdate: (coils) => this._updatePLCIndicators(coils),
+          onBatchProgress: () => this._syncBatchStatusUI(),
+          onBatchComplete: () => {
+            this._syncRunPauseUI();
+            this._sendLiveLineState();
+          },
+        });
+        this.conveyor.setMixedImages(this.mixedImages);
+
+        this.visionCanvas = document.getElementById('vision-canvas');
+        this.visionCtx = this.visionCanvas.getContext('2d');
+
+        this._cacheDOM();
+        this.dom.wsUrlInput.value = this.wsUrl;
+        this._bindControls();
+        this._updateDerivedReadouts();
+        this._updatePLCIndicators({ coil0: false, coil1: false, coil2: false, coil3: false });
+        this._syncRunPauseUI();
+        this._renderVisionHUD();
+
+        // Automatically connect to FastAPI / ONNX / Soft-PLC backend on startup
+        this.wsClient.connect();
+
+        // Start 60 FPS requestAnimationFrame loop
+        this.lastFrameTime = performance.now();
+        requestAnimationFrame((ts) => this._loop(ts));
+
+        // Update rolling throughput calculation every 1s
+        setInterval(() => this._updateThroughputDisplay(), 1000);
+      }
+
+      _loadSavedWsUrl() {
+        try {
+          const saved = window.localStorage.getItem(this.wsStorageKey);
+          if (saved && saved.trim().length > 0) return saved.trim();
+        } catch (_) {}
+        return 'ws://localhost:8000/ws';
+      }
+
+      _saveWsUrl(url) {
+        try {
+          window.localStorage.setItem(this.wsStorageKey, url);
+        } catch (_) {}
+      }
+
+      _cacheDOM() {
+        this.dom = {
+          btnRunPause: document.getElementById('btn-run-pause'),
+          iconPause: document.getElementById('icon-pause'),
+          iconPlay: document.getElementById('icon-play'),
+          labelRunPause: document.getElementById('label-run-pause'),
+          sliderSpeed: document.getElementById('slider-speed'),
+          readoutSpeed: document.getElementById('readout-speed'),
+          btnAudio: document.getElementById('btn-audio'),
+          iconAudioOn: document.getElementById('icon-audio-on'),
+          iconAudioOff: document.getElementById('icon-audio-off'),
+          labelAudio: document.getElementById('label-audio'),
+          btnEStop: document.getElementById('btn-estop'),
+          labelEStop: document.getElementById('label-estop'),
+          bannerEStop: document.getElementById('banner-estop'),
+          btnEStopReset: document.getElementById('btn-estop-reset'),
+          btnLoadImages: document.getElementById('btn-load-images'),
+          labelLoadImages: document.getElementById('label-load-images'),
+          modalSpriteLoader: document.getElementById('modal-sprite-loader'),
+          btnCloseSpriteModal: document.getElementById('btn-close-sprite-modal'),
+          btnDoneSpriteModal: document.getElementById('btn-done-sprite-modal'),
+          btnClearMixedImages: document.getElementById('btn-clear-mixed-images'),
+          inputMixedImages: document.getElementById('input-mixed-images'),
+          mixedImagesCount: document.getElementById('mixed-images-count'),
+          mixedImagesPreview: document.getElementById('mixed-images-preview'),
+          chkAutoSpawn: document.getElementById('chk-auto-spawn'),
+          chkBatchMode: document.getElementById('chk-batch-mode'),
+          chkDivertOld: document.getElementById('chk-divert-old'),
+          chkDivertUnripe: document.getElementById('chk-divert-unripe'),
+          stageStatus: document.getElementById('stage-status-text'),
+          stageEncoder: document.getElementById('stage-encoder-text'),
+          kpiTotal: document.getElementById('kpi-total'),
+          kpiThroughput: document.getElementById('kpi-throughput'),
+          kpiAccepted: document.getElementById('kpi-accepted'),
+          kpiAcceptedPct: document.getElementById('kpi-accepted-pct'),
+          kpiUnripe: document.getElementById('kpi-unripe'),
+          kpiUnripePct: document.getElementById('kpi-unripe-pct'),
+          kpiOld: document.getElementById('kpi-old'),
+          kpiOldPct: document.getElementById('kpi-old-pct'),
+          kpiDefective: document.getElementById('kpi-defective'),
+          kpiDefectivePct: document.getElementById('kpi-defective-pct'),
+          kpiRejectRate: document.getElementById('kpi-reject-rate'),
+          kpiRejectState: document.getElementById('kpi-reject-state'),
+          kpiOeeYield: document.getElementById('kpi-oee-yield'),
+          kpiEjectDelay: document.getElementById('kpi-eject-delay'),
+          gaugeArc: document.getElementById('gauge-reject-arc'),
+          hudInference: document.getElementById('hud-inference-ms'),
+          hudTrackId: document.getElementById('hud-track-id'),
+          hudClassLabel: document.getElementById('hud-class-label'),
+          hudConfidence: document.getElementById('hud-confidence'),
+          plcStateLabel: document.getElementById('plc-state-label'),
+          wsStatusText: document.getElementById('ws-status-text'),
+          wsLatencyLabel: document.getElementById('ws-latency-label'),
+          wsUrlInput: document.getElementById('ws-url-input'),
+          btnWsReconnect: document.getElementById('btn-ws-reconnect'),
+          coil0: document.getElementById('coil-0-indicator'),
+          coil1: document.getElementById('coil-1-indicator'),
+          coil2: document.getElementById('coil-2-indicator'),
+          coil3: document.getElementById('coil-3-indicator'),
+          defectLogBody: document.getElementById('defect-log-body'),
+          logQueueStatus: document.getElementById('log-queue-status'),
+          btnExportCsv: document.getElementById('btn-export-csv'),
+          btnPrintReport: document.getElementById('btn-print-report'),
+          printMetaBlock: document.getElementById('print-meta-block'),
+          printKpiRow: document.getElementById('print-kpi-row'),
+          printLogBody: document.getElementById('print-log-body'),
+        };
+      }
+
+      _bindControls() {
+        // Run / Pause (Live-Only safety guards: require backend WS + uploaded images)
+        this.dom.btnRunPause.addEventListener('click', () => {
+          if (this.conveyor.eStopped) return;
+          if (!this.conveyor.running) {
+            if (!this.wsConnected) {
+              this.wsClient.connect();
+              this.dom.stageStatus.textContent = '✖ Backend Offline · Start run.bat';
+              this.dom.stageStatus.className = 'font-mono text-xs font-semibold text-red-400';
+              return;
+            }
+            if (this.mixedImages.length === 0) {
+              this.dom.modalSpriteLoader.classList.remove('hidden');
+              this.dom.modalSpriteLoader.classList.add('flex');
+              return;
+            }
+            if (this.conveyor.batchMode && this.conveyor.batchCompleted) {
+              this._resetTelemetry();
+            }
+            if (this.conveyor.items.length === 0) {
+              this.conveyor.spawnAccumulatorMm = this.conveyor.nextSpawnSpacingMm;
+            }
+          }
+          this.conveyor.setRunning(!this.conveyor.running);
+          this._syncRunPauseUI();
+          this._sendLiveLineState();
+        });
+
+        // Line Speed Slider (0.10 to 1.00 m/s)
+        this.dom.sliderSpeed.addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          this.conveyor.setSpeed(val);
+          this._updateDerivedReadouts();
+          this._sendLiveLineState();
+        });
+
+        // Configurable WebSocket URL + Reconnect
+        const applyWsReconnect = () => {
+          const raw = this.dom.wsUrlInput.value.trim();
+          const nextUrl = raw || 'ws://localhost:8000/ws';
+          this.wsUrl = nextUrl;
+          this.dom.wsUrlInput.value = nextUrl;
+          this._saveWsUrl(nextUrl);
+          this.wsClient.setUrl(nextUrl);
+          this.wsClient.connect();
+        };
+        this.dom.btnWsReconnect.addEventListener('click', applyWsReconnect);
+        this.dom.wsUrlInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            applyWsReconnect();
+          }
+        });
+
+        // Audio Mute/Unmute
+        this.dom.btnAudio.addEventListener('click', () => {
+          const next = !this.audio.enabled;
+          this.audio.setEnabled(next);
+          this.dom.btnAudio.setAttribute('aria-pressed', String(next));
+          this.dom.iconAudioOn.classList.toggle('hidden', !next);
+          this.dom.iconAudioOff.classList.toggle('hidden', next);
+          this.dom.labelAudio.textContent = next ? 'Audio On' : 'Muted';
+        });
+
+        // Emergency Stop & Interlock Reset
+        this.dom.btnEStop.addEventListener('click', () => {
+          if (!this.conveyor.eStopped) {
+            this._engageEStop();
+          } else {
+            this._resetEStop();
+          }
+        });
+        this.dom.btnEStopReset.addEventListener('click', () => this._resetEStop());
+
+        // Operator Hardware Test & Reset Buttons
+        document.getElementById('btn-manual-eject').addEventListener('click', () => this.conveyor.fireAirJet(null));
+        document.getElementById('btn-reset-stats').addEventListener('click', () => this._resetTelemetry());
+
+        // Auto-spawn, Batch Mode (1x No Repeat), Divert Old & Divert Unripe checkboxes
+        this.dom.chkAutoSpawn.addEventListener('change', (e) => {
+          this.conveyor.autoSpawn = e.target.checked;
+        });
+        this.dom.chkBatchMode.addEventListener('change', (e) => {
+          this.conveyor.batchMode = e.target.checked;
+          if (this.conveyor.batchMode && this.mixedImages.length > 0 && this.conveyor.batchCursor >= this.mixedImages.length) {
+            this.conveyor.batchCursor = 0;
+            this.conveyor.batchCompleted = false;
+          }
+          this._syncBatchStatusUI();
+          this._syncRunPauseUI();
+        });
+        this.dom.chkDivertOld.addEventListener('change', (e) => {
+          this.conveyor.divertOld = e.target.checked;
+        });
+        this.dom.chkDivertUnripe.addEventListener('change', (e) => {
+          this.conveyor.divertUnripe = e.target.checked;
+        });
+
+        // Real Tomato Image Sprites Modal Controls
+        this._bindSpriteModalControls();
+
+        // Shift Report: Export CSV & Print PDF
+        this.dom.btnExportCsv.addEventListener('click', () => this._exportSessionCSV());
+        this.dom.btnPrintReport.addEventListener('click', () => this._printShiftReport());
+      }
+
+      _bindSpriteModalControls() {
+        const openModal = () => {
+          this.dom.modalSpriteLoader.classList.remove('hidden');
+          this.dom.modalSpriteLoader.classList.add('flex');
+        };
+        const closeModal = () => {
+          this.dom.modalSpriteLoader.classList.add('hidden');
+          this.dom.modalSpriteLoader.classList.remove('flex');
+        };
+
+        this.dom.btnLoadImages.addEventListener('click', openModal);
+        this.dom.btnCloseSpriteModal.addEventListener('click', closeModal);
+        this.dom.btnDoneSpriteModal.addEventListener('click', closeModal);
+        this.dom.modalSpriteLoader.addEventListener('click', (e) => {
+          if (e.target === this.dom.modalSpriteLoader) closeModal();
+        });
+        window.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && !this.dom.modalSpriteLoader.classList.contains('hidden')) {
+            closeModal();
+          }
+        });
+
+        // Single unlabeled mixed image uploader
+        this.dom.inputMixedImages.addEventListener('change', (e) => {
+          const files = Array.from(e.target.files || []).sort((a, b) => a.name.localeCompare(b.name));
+          if (files.length === 0) return;
+          this.conveyor.batchCompleted = false;
+          let remaining = files.length;
+          const loadedEntries = [];
+          files.forEach((file, idx) => {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+              const src = ev.target && ev.target.result;
+              if (typeof src !== 'string') {
+                remaining -= 1;
+                return;
+              }
+              const img = new Image();
+              img.onload = () => {
+                loadedEntries[idx] = { img, src, name: file.name };
+                remaining -= 1;
+                if (remaining === 0) {
+                  for (const entry of loadedEntries) {
+                    if (entry) this.mixedImages.push(entry);
+                  }
+                  this.conveyor.batchCompleted = false;
+                  this._refreshMixedImagesUI();
+                  this._syncBatchStatusUI();
+                }
+              };
+              img.onerror = () => {
+                remaining -= 1;
+                if (remaining === 0) {
+                  for (const entry of loadedEntries) {
+                    if (entry) this.mixedImages.push(entry);
+                  }
+                  this._refreshMixedImagesUI();
+                  this._syncBatchStatusUI();
+                }
+              };
+              img.src = src;
+            };
+            reader.readAsDataURL(file);
+          });
+          this.dom.inputMixedImages.value = '';
+        });
+
+        this.dom.btnClearMixedImages.addEventListener('click', () => {
+          this.mixedImages.length = 0;
+          this.conveyor.batchCursor = 0;
+          this.conveyor.batchCompleted = false;
+          this._refreshMixedImagesUI();
+          this._syncBatchStatusUI();
+          this._syncRunPauseUI();
+        });
+      }
+
+      _refreshMixedImagesUI() {
+        const count = this.mixedImages.length;
+        this.dom.mixedImagesCount.textContent = `${count} ${count === 1 ? 'image' : 'images'} loaded`;
+        this.dom.labelLoadImages.textContent =
+          count > 0 ? `Load Mixed Images (${count})` : 'Load Mixed Images';
+
+        const previewEl = this.dom.mixedImagesPreview;
+        previewEl.textContent = '';
+
+        if (count === 0) {
+          const emptySpan = document.createElement('span');
+          emptySpan.className = 'text-xs text-slate-500';
+          emptySpan.textContent = 'No mixed images uploaded yet.';
+          previewEl.appendChild(emptySpan);
+          return;
+        }
+
+        this.mixedImages.forEach((entry, idx) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'group relative h-12 w-12 overflow-hidden rounded border border-slate-700 bg-slate-900';
+
+          const thumb = document.createElement('img');
+          thumb.src = entry.src;
+          thumb.alt = entry.name;
+          thumb.className = 'h-full w-full object-cover';
+
+          const rmBtn = document.createElement('button');
+          rmBtn.type = 'button';
+          rmBtn.title = `Remove ${entry.name}`;
+          rmBtn.className =
+            'absolute inset-0 hidden items-center justify-center bg-slate-950/75 font-mono text-xs font-bold text-red-300 group-hover:flex';
+          rmBtn.textContent = '×';
+          rmBtn.addEventListener('click', () => {
+            this.mixedImages.splice(idx, 1);
+            if (this.conveyor.batchCursor > this.mixedImages.length) {
+              this.conveyor.batchCursor = this.mixedImages.length;
+            }
+            if (this.mixedImages.length === 0 || this.conveyor.batchCursor < this.mixedImages.length) {
+              this.conveyor.batchCompleted = false;
+            }
+            this._refreshMixedImagesUI();
+            this._syncBatchStatusUI();
+            this._syncRunPauseUI();
+          });
+
+          wrap.appendChild(thumb);
+          wrap.appendChild(rmBtn);
+          previewEl.appendChild(wrap);
+        });
+      }
+
+      _sendLiveLineState() {
+        this.wsClient.sendEvent({
+          event: 'LINE_STATE',
+          running: Boolean(this.conveyor.running && !this.conveyor.eStopped),
+          belt_speed_ms: Number(this.conveyor.beltSpeedMs.toFixed(2)),
+        });
+      }
+
+      _engageEStop() {
+        this.audio.playEStopClunk();
+        this.conveyor.setEStop(true);
+        this.dom.bannerEStop.classList.remove('hidden');
+        this.dom.labelEStop.textContent = 'E-STOP ACTIVE';
+        this.dom.btnEStop.classList.add('ring-2', 'ring-red-400');
+        this._syncRunPauseUI();
+        this._sendLiveLineState();
+      }
+
+      _resetEStop() {
+        this.conveyor.setEStop(false);
+        this.conveyor.setRunning(true);
+        this.dom.bannerEStop.classList.add('hidden');
+        this.dom.labelEStop.textContent = 'E-STOP';
+        this.dom.btnEStop.classList.remove('ring-2', 'ring-red-400');
+        this._syncRunPauseUI();
+        this._sendLiveLineState();
+      }
+
+      _syncBatchStatusUI() {
+        if (!this.dom || !this.dom.logQueueStatus) return;
+        if (this.conveyor.batchMode) {
+          if (this.conveyor.batchCompleted) {
+            this.dom.logQueueStatus.textContent = `✓ Batch Complete (${this.mixedImages.length}/${this.mixedImages.length})`;
+          } else {
+            this.dom.logQueueStatus.textContent = `Batch 1x: ${this.conveyor.batchCursor}/${this.mixedImages.length} fed · ${this.stats.total} inspected`;
+          }
+        } else {
+          this.dom.logQueueStatus.textContent = 'PLC Loop: Live External Coils (Continuous)';
+        }
+      }
+
+      _syncRunPauseUI() {
+        const running = this.conveyor.running && !this.conveyor.eStopped;
+        if (this.conveyor.eStopped) {
+          this.dom.btnRunPause.className =
+            'inline-flex h-10 items-center gap-2 rounded-md border border-slate-700 bg-slate-900 px-4 text-xs font-semibold text-slate-500 cursor-not-allowed whitespace-nowrap shrink-0';
+          this.dom.labelRunPause.textContent = 'Interlocked';
+          this.dom.stageStatus.textContent = '✖ E-Stop Engaged';
+          this.dom.stageStatus.className = 'font-mono text-xs font-semibold text-red-400';
+          return;
+        }
+
+        if (running) {
+          this.dom.btnRunPause.className =
+            'inline-flex h-10 items-center gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-4 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400 whitespace-nowrap shrink-0';
+          this.dom.iconPause.classList.remove('hidden');
+          this.dom.iconPlay.classList.add('hidden');
+          this.dom.labelRunPause.textContent = 'Pause Line';
+          this.dom.stageStatus.textContent = '● Drive Running';
+          this.dom.stageStatus.className = 'font-mono text-xs text-emerald-400';
+          return;
+        }
+
+        this.dom.btnRunPause.className =
+          'inline-flex h-10 items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/15 px-4 text-xs font-semibold text-amber-300 transition-colors hover:bg-amber-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400 whitespace-nowrap shrink-0';
+        this.dom.iconPause.classList.add('hidden');
+        this.dom.iconPlay.classList.remove('hidden');
+        this.dom.labelRunPause.textContent = 'Run Line';
+
+        if (!this.wsConnected) {
+          this.dom.stageStatus.textContent = '▲ Backend Offline (Standby)';
+          this.dom.stageStatus.className = 'font-mono text-xs font-semibold text-red-400';
+        } else if (this.conveyor.batchMode && this.conveyor.batchCompleted) {
+          this.dom.stageStatus.textContent = `✓ Batch Complete (${this.mixedImages.length}/${this.mixedImages.length})`;
+          this.dom.stageStatus.className = 'font-mono text-xs font-semibold text-emerald-400';
+        } else {
+          this.dom.stageStatus.textContent = '▲ Standby (Paused)';
+          this.dom.stageStatus.className = 'font-mono text-xs text-amber-400';
+        }
+      }
+
+      _updateDerivedReadouts() {
+        const spd = this.conveyor.beltSpeedMs;
+        const mmPerSec = Math.round(spd * 1000);
+        const deltaCamJet = this.conveyor.EJECTOR_X_MM - this.conveyor.CAMERA_X_MM;
+        const ejectDelayMs = Math.round((deltaCamJet / mmPerSec) * 1000);
+        this.dom.readoutSpeed.textContent = `${spd.toFixed(2)} m/s`;
+        this.dom.kpiEjectDelay.textContent = `${ejectDelayMs} ms`;
+        this.dom.stageEncoder.textContent = `Encoder ${mmPerSec} mm/s · ΔCam-Jet ${deltaCamJet} mm`;
+      }
+
+      /**
+       * Triggered when a tomato reaches the Basler camera axis (420 mm).
+       * Live-Only: Crops camera ROI as Base64 JPEG (0.85) and sends CAPTURE event to FastAPI/ONNX.
+       */
+      _handleCameraInspection(item) {
+        const dataUrl = this.conveyor.captureCameraROIBase64(item);
+        const sent = this.wsClient.sendEvent({
+          event: 'CAPTURE',
+          item_id: item.id,
+          image_b64: dataUrl,
+          belt_speed_ms: Number(this.conveyor.beltSpeedMs.toFixed(2)),
+        });
+
+        // Show raw camera ROI awaiting INSPECTION_RESULT from FastAPI
+        this.lastVisionCapture = {
+          item,
+          cls: sent ? 'pending_ws' : 'ws_offline',
+          confidence: 0,
+          inferenceMs: 0,
+          timestamp: new Date(),
+        };
+        this.hudFlashAlpha = 0.85;
+        this._updateVisionReadout(item.id, sent ? 'Awaiting API' : 'WS Offline', null, null);
+      }
+
+      /**
+       * True Industrial Loop Protocol (Live-Only):
+       * - INSPECTION_RESULT: Updates Vision HUD, counters, and Defect Log (no browser ejection timer)
+       * - PLC_OUTPUT: Immediately fires Air Jet 1 (720mm), Air Jet 2 (980mm), or Air Jet 3 (1230mm)
+       */
+      _handleIncomingWsCommand(payload) {
+        const evt = String(payload.event || '').toUpperCase();
+
+        if (evt === 'PLC_OUTPUT') {
+          this.conveyor.applyExternalPLCOutput(
+            Boolean(payload.coil_0_trigger),
+            Boolean(payload.coil_1_air_jet),
+            Boolean(payload.coil_2_unripe_gate),
+            Boolean(payload.coil_3_old_gate),
+            payload.air_jet_item_id != null ? Number(payload.air_jet_item_id) : (payload.item_id != null ? Number(payload.item_id) : null),
+            payload.unripe_item_id != null ? Number(payload.unripe_item_id) : (payload.item_id != null ? Number(payload.item_id) : null),
+            payload.old_item_id != null ? Number(payload.old_item_id) : (payload.item_id != null ? Number(payload.item_id) : null)
+          );
+          return;
+        }
+
+        if (evt === 'INSPECTION_RESULT') {
+          const itemId = Number(payload.item_id);
+          const rawCls = String(payload.class || 'unknown');
+          const rawConf = typeof payload.confidence === 'number' ? payload.confidence : 0;
+          const confidence =
+            rawConf <= 1
+              ? Number((rawConf * 100).toFixed(1))
+              : Number(rawConf.toFixed(1));
+          const inferenceMs =
+            typeof payload.inference_ms === 'number'
+              ? Number(payload.inference_ms.toFixed(1))
+              : this.wsClient.latencyMs || 0;
+
+          const item =
+            this.conveyor.items.find((it) => it.id === itemId) ||
+            new TomatoItem(itemId, rawCls, this.conveyor.CAMERA_X_MM);
+
+          const cls = item._canonicalClass(rawCls);
+
+          // Update item strictly from the AI model's prediction
+          item.class = cls;
+          item.tomatoClass = cls;
+          item.predictedClass = cls;
+          item.confidence = confidence;
+          item.inferenceMs = inferenceMs;
+          item.probs = payload.probs || null;
+          item.colorProfile = item._buildColorProfile(cls);
+
+          // Update Vision HUD, counters & Defect Log (actuation driven exclusively by Soft-PLC)
+          this._recordInspectionResult(item, cls, confidence, inferenceMs);
+        }
+      }
+
+      _recordInspectionResult(item, rawCls, confidence, inferenceMs) {
+        const cls = item._canonicalClass(rawCls);
+        this.stats.total += 1;
+        this.stats.inspectionTimestamps.push(performance.now());
+
+        const timestampStr = this._formatTime(new Date());
+        const speedStr = this.conveyor.beltSpeedMs.toFixed(2);
+        let actionTaken = 'Pass → Grade A';
+        let defectTypeLabel = 'Ripe · Grade A';
+
+        if (cls === 'Damaged') {
+          this.stats.defective += 1;
+          actionTaken = 'PLC Air Jet 1 Pending → Reject Bin';
+          defectTypeLabel =
+            item.defectDetail !== 'None'
+              ? `Damaged · ${item.defectDetail}`
+              : 'Damaged · Structural / Rot';
+
+          this._appendDefectLog({
+            timestamp: timestampStr,
+            trackId: `#${item.id}`,
+            classification: cls,
+            defectType: defectTypeLabel,
+            confidence,
+            inferenceMs,
+            actionTaken,
+            beltSpeedMs: speedStr,
+            severity: 'Damaged',
+          });
+        } else if (cls === 'Old') {
+          this.stats.old += 1;
+          actionTaken = 'PLC Air Jet 2 Pending → Processing Bin';
+          defectTypeLabel = 'Old · Overripe / Processing';
+
+          this._appendDefectLog({
+            timestamp: timestampStr,
+            trackId: `#${item.id}`,
+            classification: cls,
+            defectType: defectTypeLabel,
+            confidence,
+            inferenceMs,
+            actionTaken,
+            beltSpeedMs: speedStr,
+            severity: 'Old',
+          });
+        } else if (cls === 'Unripe') {
+          this.stats.unripe += 1;
+          actionTaken = 'PLC Air Jet 3 Pending → Ripening Bin';
+          defectTypeLabel = 'Unripe · Color Maturity';
+
+          this._appendDefectLog({
+            timestamp: timestampStr,
+            trackId: `#${item.id}`,
+            classification: cls,
+            defectType: defectTypeLabel,
+            confidence,
+            inferenceMs,
+            actionTaken,
+            beltSpeedMs: speedStr,
+            severity: 'Unripe',
+          });
+        } else {
+          this.stats.accepted += 1;
+        }
+
+        // Record every inspected tomato in the complete session log for CSV Export
+        this.sessionLogs.push({
+          timestamp: timestampStr,
+          trackId: `#${item.id}`,
+          sourceFile: item.sourceFileName || '',
+          classification: cls,
+          defectType: defectTypeLabel,
+          confidence: confidence.toFixed(1),
+          inferenceMs: inferenceMs.toFixed(1),
+          actionTaken,
+          beltSpeedMs: speedStr,
+        });
+
+        // Update Live Vision Stream HUD
+        this.lastVisionCapture = {
+          item,
+          cls,
+          confidence,
+          inferenceMs,
+          probs: item.probs || null,
+          timestamp: new Date(),
+        };
+        this.hudFlashAlpha = 0.85;
+        this._updateVisionReadout(item.id, cls, confidence, inferenceMs);
+        this._updateKPIs();
+      }
+
+      _updateVisionReadout(id, cls, confidence, inferenceMs) {
+        this.dom.hudTrackId.textContent = `#${id}`;
+        this.dom.hudClassLabel.textContent = cls;
+        this.dom.hudClassLabel.className =
+          'mt-0.5 font-semibold ' +
+          (cls === 'Damaged'
+            ? 'text-red-400'
+            : cls === 'Old'
+            ? 'text-purple-400'
+            : cls === 'Unripe'
+            ? 'text-amber-400'
+            : cls === 'Ripe'
+            ? 'text-emerald-400'
+            : 'text-cyan-300');
+        this.dom.hudConfidence.textContent = confidence != null ? `${confidence.toFixed(1)}%` : '--%';
+        this.dom.hudInference.textContent = inferenceMs != null ? `${inferenceMs.toFixed(1)} ms` : '-- ms';
+      }
+
+      _updateKPIs() {
+        const { total, accepted, unripe, old, defective } = this.stats;
+        const pct = (n) => (total > 0 ? ((n / total) * 100).toFixed(1) : '0.0');
+
+        this.dom.kpiTotal.textContent = String(total);
+        this.dom.kpiAccepted.textContent = String(accepted);
+        this.dom.kpiAcceptedPct.textContent = `${pct(accepted)}%`;
+        this.dom.kpiUnripe.textContent = String(unripe);
+        this.dom.kpiUnripePct.textContent = `${pct(unripe)}%`;
+        this.dom.kpiOld.textContent = String(old);
+        this.dom.kpiOldPct.textContent = `${pct(old)}%`;
+        this.dom.kpiDefective.textContent = String(defective);
+        this.dom.kpiDefectivePct.textContent = `${pct(defective)}%`;
+
+        // Live Reject Rate (Damaged / Total)
+        const rejectPctNum = total > 0 ? (defective / total) * 100 : 0;
+        const yieldPctNum = total > 0 ? (accepted / total) * 100 : 100;
+        this.dom.kpiRejectRate.textContent = `${rejectPctNum.toFixed(1)}%`;
+        this.dom.kpiOeeYield.textContent = `${yieldPctNum.toFixed(1)}%`;
+
+        // Update SVG Arc Gauge (arc path length = 169.65)
+        const arcLength = 169.65;
+        const offset = arcLength - (Math.min(100, rejectPctNum) / 100) * arcLength;
+        this.dom.gaugeArc.style.strokeDashoffset = offset.toFixed(2);
+
+        if (rejectPctNum >= 28) {
+          this.dom.gaugeArc.style.stroke = '#ef4444';
+          this.dom.kpiRejectState.textContent = 'High Reject';
+          this.dom.kpiRejectState.className = 'font-mono text-xs font-medium text-red-400';
+        } else if (rejectPctNum >= 15) {
+          this.dom.gaugeArc.style.stroke = '#f59e0b';
+          this.dom.kpiRejectState.textContent = 'Elevated';
+          this.dom.kpiRejectState.className = 'font-mono text-xs font-medium text-amber-400';
+        } else {
+          this.dom.gaugeArc.style.stroke = '#10b981';
+          this.dom.kpiRejectState.textContent = 'Nominal';
+          this.dom.kpiRejectState.className = 'font-mono text-xs font-medium text-emerald-400';
+        }
+
+        this._updateThroughputDisplay();
+      }
+
+      _updateThroughputDisplay() {
+        const now = performance.now();
+        const windowMs = 20000; // 20-second sliding window extrapolated to items/min
+        this.stats.inspectionTimestamps = this.stats.inspectionTimestamps.filter((t) => now - t <= windowMs);
+        const countInWindow = this.stats.inspectionTimestamps.length;
+        const itemsPerMin = (countInWindow / (windowMs / 1000)) * 60;
+        this.dom.kpiThroughput.textContent = `${itemsPerMin.toFixed(1)} / min`;
+      }
+
+      _appendDefectLog(entry) {
+        this.fullDefectLogs.unshift(entry);
+        this.defectLogs.unshift(entry);
+        if (this.defectLogs.length > 10) {
+          this.defectLogs.pop();
+        }
+        this._renderDefectLogTable();
+      }
+
+      _renderDefectLogTable() {
+        const tbody = this.dom.defectLogBody;
+        tbody.textContent = '';
+
+        if (this.defectLogs.length === 0) {
+          const tr = document.createElement('tr');
+          const td = document.createElement('td');
+          td.colSpan = 6;
+          td.className = 'px-4 py-8 text-center font-sans text-xs text-slate-500';
+          td.textContent =
+            'No defect or diversion events recorded yet. Feed tomatoes through the vision station to populate telemetry.';
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+
+        this.defectLogs.forEach((row, idx) => {
+          const tr = document.createElement('tr');
+          tr.className = idx === 0 ? 'defect-row-new hover:bg-slate-800/40' : 'hover:bg-slate-800/40';
+
+          const cells = [
+            { text: row.timestamp, cls: 'px-4 py-2.5 text-slate-400 whitespace-nowrap' },
+            { text: row.trackId, cls: 'px-4 py-2.5 font-semibold text-slate-200 whitespace-nowrap' },
+            {
+              text: row.defectType,
+              cls:
+                'px-4 py-2.5 font-medium whitespace-nowrap ' +
+                (row.severity === 'Damaged'
+                  ? 'text-red-400'
+                  : row.severity === 'Old'
+                  ? 'text-purple-400'
+                  : 'text-amber-400'),
+            },
+            { text: `${row.confidence.toFixed(1)}%`, cls: 'px-4 py-2.5 text-right text-slate-200 whitespace-nowrap' },
+            { text: `${row.inferenceMs.toFixed(1)} ms`, cls: 'px-4 py-2.5 text-right text-cyan-300 whitespace-nowrap' },
+            { text: row.actionTaken, cls: 'px-4 py-2.5 text-slate-300 whitespace-nowrap' },
+          ];
+
+          for (const c of cells) {
+            const td = document.createElement('td');
+            td.className = c.cls;
+            td.textContent = c.text;
+            tr.appendChild(td);
+          }
+          tbody.appendChild(tr);
+        });
+      }
+
+      /** Exports the complete session log as a standards-compliant CSV file */
+      _exportSessionCSV() {
+        const escapeCell = (val) => {
+          const s = String(val ?? '');
+          if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+          return s;
+        };
+
+        const headers = [
+          'Timestamp',
+          'Track ID',
+          'Source File',
+          'Classification',
+          'Defect Type',
+          'Confidence (%)',
+          'Inference (ms)',
+          'Action Taken',
+          'Belt Speed (m/s)',
+        ];
+
+        const lines = [headers.join(',')];
+        for (const row of this.sessionLogs) {
+          lines.push(
+            [
+              row.timestamp,
+              row.trackId,
+              row.sourceFile,
+              row.classification,
+              row.defectType,
+              row.confidence,
+              row.inferenceMs,
+              row.actionTaken,
+              row.beltSpeedMs,
+            ]
+              .map(escapeCell)
+              .join(',')
+          );
+        }
+
+        const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+        link.href = url;
+        link.download = `agrovision-shift-log-${stamp}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      /** Populates the white-background print layout and opens the browser Print / Save PDF dialog */
+      _printShiftReport() {
+        const { total, accepted, unripe, old, defective } = this.stats;
+        const pct = (n) => (total > 0 ? ((n / total) * 100).toFixed(1) : '0.0');
+        const rejectPct = total > 0 ? ((defective / total) * 100).toFixed(1) : '0.0';
+        const yieldPct = total > 0 ? ((accepted / total) * 100).toFixed(1) : '100.0';
+
+        // Metadata header
+        this.dom.printMetaBlock.textContent = '';
+        const metaLines = [
+          `Generated: ${new Date().toLocaleString()}`,
+          `Shift Start: ${this.sessionStartedAt.toLocaleTimeString()}`,
+          `Mode: Live AI/PLC (${this.wsUrl}) · ${this.conveyor.batchMode ? 'Batch 1x (' + this.mixedImages.length + ' imgs)' : 'Continuous'} · Speed: ${this.conveyor.beltSpeedMs.toFixed(2)} m/s`,
+        ];
+        metaLines.forEach((line) => {
+          const div = document.createElement('div');
+          div.textContent = line;
+          this.dom.printMetaBlock.appendChild(div);
+        });
+
+        // KPI Row
+        this.dom.printKpiRow.textContent = '';
+        [
+          `${total} units`,
+          `${accepted} (${pct(accepted)}%)`,
+          `${unripe} (${pct(unripe)}%)`,
+          `${old} (${pct(old)}%)`,
+          `${defective} (${pct(defective)}%)`,
+          `${rejectPct}%`,
+          `${yieldPct}%`,
+        ].forEach((val) => {
+          const td = document.createElement('td');
+          td.textContent = val;
+          this.dom.printKpiRow.appendChild(td);
+        });
+
+        // Full Defect & Ejection Event Table
+        this.dom.printLogBody.textContent = '';
+        if (this.fullDefectLogs.length === 0) {
+          const tr = document.createElement('tr');
+          const td = document.createElement('td');
+          td.colSpan = 6;
+          td.style.textAlign = 'center';
+          td.style.color = '#64748b';
+          td.textContent = 'No defect or diversion events recorded during this shift.';
+          tr.appendChild(td);
+          this.dom.printLogBody.appendChild(tr);
+        } else {
+          this.fullDefectLogs.forEach((row) => {
+            const tr = document.createElement('tr');
+            [
+              row.timestamp,
+              row.trackId,
+              row.defectType,
+              `${row.confidence.toFixed(1)}%`,
+              `${row.inferenceMs.toFixed(1)} ms`,
+              row.actionTaken,
+            ].forEach((val) => {
+              const td = document.createElement('td');
+              td.textContent = val;
+              tr.appendChild(td);
+            });
+            this.dom.printLogBody.appendChild(tr);
+          });
+        }
+
+        window.print();
+      }
+
+      _updatePLCIndicators(coils) {
+        if (coils.coil0) {
+          this.dom.coil0.textContent = '● HIGH (1)';
+          this.dom.coil0.className = 'font-mono text-xs font-semibold text-cyan-300 tabular-nums whitespace-nowrap';
+        } else {
+          this.dom.coil0.textContent = '○ LOW (0)';
+          this.dom.coil0.className = 'font-mono text-xs font-semibold text-slate-500 tabular-nums whitespace-nowrap';
+        }
+
+        if (coils.coil1) {
+          this.dom.coil1.textContent = '● HIGH (1)';
+          this.dom.coil1.className = 'font-mono text-xs font-semibold text-red-400 tabular-nums whitespace-nowrap';
+        } else {
+          this.dom.coil1.textContent = '○ LOW (0)';
+          this.dom.coil1.className = 'font-mono text-xs font-semibold text-slate-500 tabular-nums whitespace-nowrap';
+        }
+
+        if (coils.coil2) {
+          this.dom.coil2.textContent = '● HIGH (1)';
+          this.dom.coil2.className = 'font-mono text-xs font-semibold text-amber-400 tabular-nums whitespace-nowrap';
+        } else {
+          this.dom.coil2.textContent = '○ LOW (0)';
+          this.dom.coil2.className = 'font-mono text-xs font-semibold text-slate-500 tabular-nums whitespace-nowrap';
+        }
+
+        if (this.dom.coil3) {
+          if (coils.coil3) {
+            this.dom.coil3.textContent = '● HIGH (1)';
+            this.dom.coil3.className = 'font-mono text-xs font-semibold text-purple-400 tabular-nums whitespace-nowrap';
+          } else {
+            this.dom.coil3.textContent = '○ LOW (0)';
+            this.dom.coil3.className = 'font-mono text-xs font-semibold text-slate-500 tabular-nums whitespace-nowrap';
+          }
+        }
+      }
+
+      _updateWsStatusUI(status, latencyMs) {
+        this.wsConnected = status === 'connected';
+
+        if (status === 'connected') {
+          this.dom.wsStatusText.textContent = '● Connected';
+          this.dom.wsStatusText.className = 'font-mono font-semibold text-emerald-400';
+          this.dom.plcStateLabel.textContent = '● Bridge Online';
+          this.dom.plcStateLabel.className = 'font-mono text-xs font-semibold text-emerald-400 whitespace-nowrap';
+          this.dom.wsLatencyLabel.textContent = latencyMs != null ? `RTT: ${latencyMs} ms` : 'RTT: <5 ms';
+        } else {
+          // Safety interlock: pause line if backend drops while running so zero items pass uninspected
+          if (this.conveyor && this.conveyor.running) {
+            this.conveyor.setRunning(false);
+          }
+          if (status === 'reconnecting') {
+            this.dom.wsStatusText.textContent = '▲ Reconnecting...';
+            this.dom.wsStatusText.className = 'font-mono font-semibold text-amber-400';
+            this.dom.plcStateLabel.textContent = '▲ Awaiting PLC';
+            this.dom.plcStateLabel.className = 'font-mono text-xs font-semibold text-amber-400 whitespace-nowrap';
+            this.dom.wsLatencyLabel.textContent = 'RTT: -- ms';
+          } else {
+            this.dom.wsStatusText.textContent = '✖ Disconnected';
+            this.dom.wsStatusText.className = 'font-mono font-semibold text-red-400';
+            this.dom.plcStateLabel.textContent = '✖ Disconnected';
+            this.dom.plcStateLabel.className = 'font-mono text-xs font-semibold text-red-400 whitespace-nowrap';
+            this.dom.wsLatencyLabel.textContent = 'RTT: -- ms';
+          }
+        }
+
+        if (this.dom && this.dom.btnRunPause) {
+          this._syncRunPauseUI();
+        }
+      }
+
+      _resetTelemetry() {
+        this.sessionStartedAt = new Date();
+        this.stats = {
+          total: 0,
+          accepted: 0,
+          unripe: 0,
+          old: 0,
+          defective: 0,
+          inspectionTimestamps: [],
+        };
+        this.defectLogs = [];
+        this.fullDefectLogs = [];
+        this.sessionLogs = [];
+        this.lastVisionCapture = null;
+        this.conveyor.resetBinsAndQueue();
+        this.dom.hudTrackId.textContent = '--';
+        this.dom.hudClassLabel.textContent = 'Awaiting';
+        this.dom.hudClassLabel.className = 'mt-0.5 font-semibold text-slate-200';
+        this.dom.hudConfidence.textContent = '--%';
+        this.dom.hudInference.textContent = '-- ms';
+        this._updateKPIs();
+        this._renderDefectLogTable();
+        this._syncBatchStatusUI();
+        this._syncRunPauseUI();
+      }
+
+      /** Renders the zoomed-in Basler GigE Camera Viewfinder HUD with Bounding Box */
+      _renderVisionHUD() {
+        const ctx = this.visionCtx;
+        const w = this.visionCanvas.width;
+        const h = this.visionCanvas.height;
+
+        // Industrial dark conveyor backdrop
+        ctx.fillStyle = '#070b14';
+        ctx.fillRect(0, 0, w, h);
+
+        // Subtle conveyor belt vertical rib pattern
+        ctx.strokeStyle = 'rgba(51, 65, 85, 0.25)';
+        ctx.lineWidth = 2;
+        for (let x = 24; x < w; x += 48) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+          ctx.stroke();
+        }
+
+        // Optical sensor center crosshair
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(w / 2 - 22, h / 2);
+        ctx.lineTo(w / 2 + 22, h / 2);
+        ctx.moveTo(w / 2, h / 2 - 22);
+        ctx.lineTo(w / 2, h / 2 + 22);
+        ctx.stroke();
+
+        // Corner calibration brackets
+        const m = 14;
+        const bl = 16;
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(m, m + bl); ctx.lineTo(m, m); ctx.lineTo(m + bl, m);
+        ctx.moveTo(w - m - bl, m); ctx.lineTo(w - m, m); ctx.lineTo(w - m, m + bl);
+        ctx.moveTo(m, h - m - bl); ctx.lineTo(m, h - m); ctx.lineTo(m + bl, h - m);
+        ctx.moveTo(w - m - bl, h - m); ctx.lineTo(w - m, h - m); ctx.lineTo(w - m, h - m - bl);
+        ctx.stroke();
+
+        // Render captured tomato specimen + YOLO11-cls Inspection Frame + Live 4-Class Probs
+        if (this.lastVisionCapture) {
+          const { item, cls, confidence, inferenceMs, probs } = this.lastVisionCapture;
+          const cx = w / 2;
+          const cy = h / 2 - 4;
+          const rPx = 68;
+
+          item.draw(ctx, cx, cy, rPx, true);
+
+          // Inspection box color by 4-class classification
+          const boxColor =
+            cls === 'Damaged'
+              ? '#ef4444'
+              : cls === 'Old'
+              ? '#a855f7'
+              : cls === 'Unripe'
+              ? '#f59e0b'
+              : cls === 'Ripe'
+              ? '#10b981'
+              : '#06b6d4';
+
+          const bx = cx - rPx * item.aspectX - 10;
+          const by = cy - rPx * item.aspectY - 10;
+          const bw = (rPx * item.aspectX + 10) * 2;
+          const bh = (rPx * item.aspectY + 10) * 2;
+
+          ctx.strokeStyle = boxColor;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(bx, by, bw, bh);
+
+          // Highlight synthetic defect sub-regions only when using procedural fallback
+          if (!item.spriteImage && cls === 'Damaged' && item.defects.length > 0) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(252, 165, 165, 0.85)';
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash([3, 2]);
+            for (const d of item.defects) {
+              const cos = Math.cos(item.rotation);
+              const sin = Math.sin(item.rotation);
+              const rx = (d.nx * cos - d.ny * sin) * rPx * item.aspectX;
+              const ry = (d.nx * sin + d.ny * cos) * rPx * item.aspectY;
+              const sr = d.nr * rPx * 1.15;
+              ctx.strokeRect(cx + rx - sr, cy + ry - sr, sr * 2, sr * 2);
+            }
+            ctx.restore();
+          }
+
+          // Top Class & Confidence Label Bar
+          const labelText =
+            confidence > 0 ? `${cls} ${confidence.toFixed(1)}%` : `${cls.toUpperCase()}`;
+          ctx.font = '600 12px "IBM Plex Mono", monospace';
+          const tw = ctx.measureText(labelText).width + 14;
+          ctx.fillStyle = boxColor;
+          ctx.fillRect(bx - 1, by - 22, tw, 21);
+          ctx.fillStyle = '#090e1a';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(labelText, bx + 6, by - 11);
+
+          // Live 4-Class Softmax Probability Breakdown (top-left overlay in Live Mode)
+          if (probs) {
+            const entries = [
+              { key: 'Ripe', color: '#10b981' },
+              { key: 'Unripe', color: '#f59e0b' },
+              { key: 'Old', color: '#a855f7' },
+              { key: 'Damaged', color: '#ef4444' },
+            ];
+            ctx.save();
+            ctx.fillStyle = 'rgba(9, 14, 26, 0.80)';
+            ctx.fillRect(10, 10, 128, 68);
+            ctx.font = '500 10px "IBM Plex Mono", monospace';
+            entries.forEach((e, idx) => {
+              const val = Number(probs[e.key] || 0);
+              const rowY = 21 + idx * 15;
+              ctx.fillStyle = '#cbd5e1';
+              ctx.textAlign = 'left';
+              ctx.fillText(e.key, 15, rowY);
+              ctx.fillStyle = '#1e293b';
+              ctx.fillRect(62, rowY - 4, 42, 6);
+              ctx.fillStyle = e.color;
+              ctx.fillRect(62, rowY - 4, Math.round(42 * val), 6);
+              ctx.fillStyle = '#94a3b8';
+              ctx.textAlign = 'right';
+              ctx.fillText(`${Math.round(val * 100)}%`, 133, rowY);
+            });
+            ctx.restore();
+          }
+
+          // Inference & Exposure top-right HUD tag
+          ctx.fillStyle = 'rgba(9, 14, 26, 0.82)';
+          ctx.fillRect(w - 146, 12, 134, 22);
+          ctx.fillStyle = '#67e8f9';
+          ctx.font = '500 11px "IBM Plex Mono", monospace';
+          ctx.textAlign = 'right';
+          ctx.fillText(
+            inferenceMs > 0 ? `INF ${inferenceMs.toFixed(1)} ms` : 'AWAITING WS',
+            w - 18,
+            23
+          );
+        } else {
+          ctx.fillStyle = '#64748b';
+          ctx.font = '500 12px "IBM Plex Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('AWAITING OPTICAL TRIGGER...', w / 2, h / 2);
+        }
+
+        // Camera strobe shutter decay overlay
+        if (this.hudFlashAlpha > 0.01) {
+          ctx.fillStyle = `rgba(224, 242, 254, ${this.hudFlashAlpha * 0.25})`;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        // Bottom Technical Camera Specs Watermark Strip (Measured Scrim)
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.84)';
+        ctx.fillRect(0, h - 26, w, 26);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '500 10.5px "IBM Plex Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Basler GigE - 1920x1200 @ 120 FPS - Global Shutter', 12, h - 13);
+      }
+
+      _formatTime(date) {
+        const hh = String(date.getHours()).padStart(2, '0');
+        const mm = String(date.getMinutes()).padStart(2, '0');
+        const ss = String(date.getSeconds()).padStart(2, '0');
+        const ms = String(date.getMilliseconds()).padStart(3, '0');
+        return `${hh}:${mm}:${ss}.${ms}`;
+      }
+
+      /** Main 60 FPS Animation Loop */
+      _loop(now) {
+        const dtSec = (now - this.lastFrameTime) / 1000;
+        this.lastFrameTime = now;
+
+        this.conveyor.update(dtSec);
+        this.conveyor.render();
+
+        if (this.hudFlashAlpha > 0) {
+          this.hudFlashAlpha = Math.max(0, this.hudFlashAlpha - dtSec * 3.8);
+        }
+        this._renderVisionHUD();
+
+        // Update live Batch progress / PLC loop status indicator
+        this._syncBatchStatusUI();
+
+        requestAnimationFrame((ts) => this._loop(ts));
+      }
+    }
+
+    // Bootstrap SCADA Application once DOM is ready
+    window.addEventListener('DOMContentLoaded', () => {
+      window.scadaApp = new SCADAController();
+    });
+  </script>
+</body>
+</html>
