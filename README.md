@@ -11,12 +11,14 @@
 **AgroVision Line 04** is an end-to-end **industrial optical sorting Digital Twin** and **real-time SCADA/HMI platform** for automated 4-class tomato quality inspection. It integrates a pure deep-learning **YOLO11s-cls ONNX** vision classifier, a **FastAPI + WebSocket** industrial gateway, a **100 Hz Modbus TCP Soft-PLC** with virtual rotary-encoder FIFO tracking, and **three independent Festo MHJ pneumatic air-jet ejectors** — packaged with one-click local and Docker launchers.
 
 ## Live Demo
-[![Watch Demo Video](https://img.shields.io/badge/Watch%20Demo%20Video-MP4%20(13.94%20MB)-FF0000?logo=youtube&logoColor=white)](./video%20project.mp4)
+
+
+https://github.com/user-attachments/assets/61a45d22-1d07-4f5a-b81e-4ee0b5b5408d
+
+
 
 Recorded end-to-end walkthrough demonstrating **Live 4-Class ONNX classification**, **Modbus TCP Soft-PLC tracking**, **3 Festo MHJ pneumatic air-jet ejectors**, **`Batch Mode (1x No Repeat)`**, and **CSV/PDF shift reporting**.
 
-> **Download / View:** [video project.mp4](./video%20project.mp4) (`13.94 MB`)
-<!-- Tip: To display an embedded inline video player on GitHub, edit README.md in GitHub's web editor and drag-and-drop "video project.mp4" directly into this section. -->
 
 ---
 
