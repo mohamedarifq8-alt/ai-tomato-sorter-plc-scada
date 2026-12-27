@@ -146,6 +146,7 @@ Evaluated single-pass (no repeats, no random flips/rotations) on **`160` unseen 
 
 | Evaluation Mode | Total | Correct | Wrong | Accuracy | Macro-F1 | Avg ONNX Latency | Est. Throughput |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Direct Mode`** (direct resize, matches raw server input) | `160` | `123` | `37` | **76.88%** | **77.31%** | **`4.99 ms`** | `~200 FPS` |
 | **`Conveyor ROI Mode`** (`224×224` `#0c1220` matching SCADA camera) | `160` | `134` | `26` | **83.75%** | **84.09%** | **`7.55 ms`** | `~132 FPS` |
 
 ### 3. Per-Class External OOD Breakdown (`Conveyor ROI Mode`, `n = 160`)
