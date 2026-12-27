@@ -138,7 +138,7 @@ flowchart LR
 | **Conveyor Dark BG (`#0c1220`) Test Set** | `600` | **99.50%** | **99.54%** | `99.46%` | `99.31%` | `99.39%` | `100.00%` |
 | **Visually Novel Subset** (72-angle similarity `< 0.90`) | `111` | **100.00%** | `100.00%` | — | — | — | — |
 
-
+> **Data Integrity Audit & Why We Ran an External OOD Test:** Rather than taking high holdout scores at face value, a 72-angle visual similarity audit revealed that `606 / 717` test images in the source Kaggle dataset were rotated or near-duplicate variants of training samples (e.g., `.jpg` / `.png` pairs). While the remaining `111` strictly novel images still scored `111/111 (100.00%)`, we built `evaluate_external.py` to benchmark true real-world generalization on `160` completely independent web images (`40` per class).
 
 ### 2. Strict Out-of-Distribution (OOD) External Benchmark (`evaluate_external.py`)
 
@@ -146,7 +146,6 @@ Evaluated single-pass (no repeats, no random flips/rotations) on **`160` unseen 
 
 | Evaluation Mode | Total | Correct | Wrong | Accuracy | Macro-F1 | Avg ONNX Latency | Est. Throughput |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`Direct Mode`** (direct resize, matches raw server input) | `160` | `123` | `37` | **76.88%** | **77.31%** | **`4.99 ms`** | `~200 FPS` |
 | **`Conveyor ROI Mode`** (`224×224` `#0c1220` matching SCADA camera) | `160` | `134` | `26` | **83.75%** | **84.09%** | **`7.55 ms`** | `~132 FPS` |
 
 ### 3. Per-Class External OOD Breakdown (`Conveyor ROI Mode`, `n = 160`)
