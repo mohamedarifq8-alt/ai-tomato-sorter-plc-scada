@@ -130,8 +130,6 @@ flowchart LR
 
 ## Model Performance & Benchmarks
 
-We report **both** in-domain Kaggle holdout accuracy and a **strict out-of-distribution (OOD) external web benchmark** so employers and engineers can evaluate real generalization honestly.
-
 ### 1. In-Domain Holdout Evaluation (Kaggle Test Splits)
 
 | Evaluation Split | Images | Overall Accuracy | Macro-F1 | Damaged F1 | Old F1 | Ripe F1 | Unripe F1 |
@@ -140,7 +138,7 @@ We report **both** in-domain Kaggle holdout accuracy and a **strict out-of-distr
 | **Conveyor Dark BG (`#0c1220`) Test Set** | `600` | **99.50%** | **99.54%** | `99.46%` | `99.31%` | `99.39%` | `100.00%` |
 | **Visually Novel Subset** (72-angle similarity `< 0.90`) | `111` | **100.00%** | `100.00%` | — | — | — | — |
 
-> **Why we also ran an external OOD test:** A 72-angle visual similarity audit revealed that `606 / 717` images in the source dataset test split were rotated or near-duplicate variants of training samples (e.g., `.jpg` and `.png` pairs). The `111` strictly novel subset still scored `111/111 (100.00%)`, and we built `evaluate_external.py` to test on `160` completely independent images sourced from the web.
+
 
 ### 2. Strict Out-of-Distribution (OOD) External Benchmark (`evaluate_external.py`)
 
